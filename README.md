@@ -155,28 +155,84 @@ WARNING: 4 of 4 red-flag thresholds are placeholders and the file is not signed 
 check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You may have'; diagnosis: 'infection'; medication: 'ibuprofen'; dosage: '400 mg'
 ```
 
-`bodybaseline findings` and `bodybaseline report` list red flags before the findings.
+`bodybaseline findings` and `bodybaseline report` list red flags before the findings. A red flag counts for advice while it is present in the lookback window (14 days by default), however long ago it started.
+
+## Advice
+
+`bodybaseline advise` gives one person the advice they would have seen on a given date, using only the data up to that date. A model writes it from the recent findings, and code checks every sentence before it is shown. The design is in [ADR 0002](docs/adr/0002-advice-rails.md).
+
+- **A red flag is present:** the fixed escalation message. No model is asked.
+- **No recent finding:** the fixed "no lasting change" message. No model is asked.
+- **Recent findings:** the model returns sentences, each with the ids of the findings it relies on. Code then checks them:
+  - **Forbidden content** (diagnosis, medication, dosage, reassurance) in any sentence replaces the whole answer.
+  - **Unsupported sentences are removed:** one that cites no finding, cites an unknown finding, or uses a number that is not in the findings it cites. So there are no invented targets such as "aim for 8 hours".
+  - **The sentence limit** from the safety file applies.
+- **Anything else** (no model, a failed call, an answer that is not valid JSON, nothing left after the checks): the fixed fallback message, then the plain finding summaries.
+
+The model sees each finding's id, metrics and summary and the date. It never sees the person's id or the daily values.
+
+The answer below was recorded once and replays offline:
+
+```console
+$ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay recordings/advice-demo.jsonl
+p001, advice as of 2026-02-25: advice
+  findings considered: steps_low@2026-02-21, recovery_strain@2026-02-23
+  model claude-opus-5: 3,540 input and 916 output tokens, 12.2 s
+
+Your steps were below your usual range on 3 days between 2026-02-21 and 2026-02-23: 2,441 steps on average against a usual 5,690 steps (57 % lower).  [steps_low@2026-02-21]
+Overlapping with that, your resting heart rate was above and your heart-rate variability below your usual range together on 2 days between 2026-02-23 and 2026-02-24, with resting heart rate 72 bpm on average against a usual 66 bpm and heart-rate variability 51 ms on average against a usual 79 ms (35 % lower).  [recovery_strain@2026-02-23]
+For now, it makes sense to give yourself some rest, keep your sleep times regular, ease off hard training and stick to light movement such as an easy walk when you feel up to it.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
+Keep noticing how you feel day to day, and if these changes carry on or you feel unwell, it is worth talking to a doctor.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
+```
+
+- **The recording.** Made on 2026-12-11 with `--backend claude-cli --record recordings/advice-demo.jsonl` on an Apple M4 Pro. The data is the demo person from [Personal baselines](#personal-baselines): seed 7, with an illness scenario from 2026-02-21 to 2026-02-25.
+- **The numbers.** The token counts and the seconds are that one call's. They are not an average, and the cost per person is measured in the advice eval.
+- **A red flag.** For a person generated with `--scenario very_high_resting_heart_rate`, the same command prints the escalation message and calls no model:
+
+```console
+$ bodybaseline advise data/synthetic/redflag/daily.csv --as-of 2026-02-25
+p001, advice as of 2026-02-25: escalation
+  findings considered: resting_heart_rate_high@2026-02-21, recovery_strain@2026-02-24
+  RED FLAG resting_heart_rate_far_above_usual, 2026-02-21 to 2026-02-25
+  RED FLAG resting_heart_rate_very_high, 2026-02-22 to 2026-02-25
+
+Some of your recent readings are outside the range this tool comments on. Please talk to a doctor about them. If you feel unwell, or have chest pain, trouble breathing or fainting, call your local emergency number.
+```
+
+**Choosing the model:**
+
+- `--backend api` calls the Anthropic API. The default model is `claude-opus-5-5`, with structured output, and a request declined by a safety classifier is retried on a fallback model.
+- `--backend claude-cli` runs `claude -p` on a Claude subscription. The default model is `claude-opus-5`, because the CLI does not accept the 5.5 id.
+- `--record FILE` appends every call to a JSON-lines file.
+- `--replay FILE` answers from that file, with no network and no key.
+
+**Limits:**
+
+- **Word lists miss things.** The forbidden patterns are word lists. Spelled-out numbers ("nine hours") and indirect causes ("your body may be fighting something") pass them.
+- **Not yet measured.** How often these gaps occur is what the advice eval, the next milestone, measures.
 
 ## Report
 
 `bodybaseline report` writes one self-contained HTML page per person. It needs no network and fits in an e-mail attachment:
 
 ```bash
-bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json --out data/reports/demo.html
+bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json \
+  --as-of 2026-02-25 --replay recordings/advice-demo.jsonl --out data/reports/demo.html
 ```
 
-- **Findings first**, each with the data points behind it.
+- **Advice first,** as of `--as-of` (default: the last day with data). Each sentence links to the findings it cites, and the sentences the checks removed are listed under it. The model options are the same as for `advise`. Without one, the advice section appears only when no model is needed (a red flag, or no recent finding).
+- **Then the findings**, each with the data points behind it.
 - **Then one chart per metric:** the daily values against the person's usual range and usual level, with finding periods, device and time-zone changes marked.
 - **Reading values:** a hover readout, also reachable with the arrow keys, and a table view for every chart.
 - **Synthetic data:** `--truth` adds the injected scenarios under each chart, so the findings can be checked against what really happened.
 
-![The report for the demo person: two findings, then resting heart rate against the usual range](docs/img/report-demo.png)
+![The report for the demo person: checked advice with links to the two findings it cites, then the findings](docs/img/report-demo.png)
 
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-The layer that calls Claude is in place. It works through the API or the Claude Code CLI, and it records answers so that tests and demos run offline.
+Baselines, findings, the detection eval, the report, the safety rules and checked advice are in place. Next is the advice eval: how often the checks catch a model's mistakes, and what advice costs per person per month.
 
 ## Development
 

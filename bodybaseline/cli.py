@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import daily, display, evaluate, report, safety, synth
+from bodybaseline import advice, daily, display, evaluate, llm, report, safety, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -25,6 +25,74 @@ def _person(observations: list[daily.Observation], person_id: str | None):
     if person_id not in grouped:
         raise daily.DataError(f"no person {person_id!r} in the file")
     return person_id, grouped[person_id]
+
+
+def _model_options(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_argument_group("model (only needed when there are findings to advise on)")
+    group.add_argument(
+        "--backend",
+        choices=["api", "claude-cli"],
+        help="call Claude through the Anthropic API or the Claude Code CLI (`claude -p`)",
+    )
+    group.add_argument(
+        "--model",
+        help=f"model id; default {llm.DEFAULT_MODEL} for the API, {llm.CLI_MODEL} for the CLI, "
+        "or the one in the --replay file",
+    )
+    group.add_argument("--record", help="append every model call to this JSON-lines file")
+    group.add_argument("--replay", help="answer from a recording instead of calling a model")
+
+
+def _backend(args: argparse.Namespace) -> llm.Backend | None:
+    if args.replay:
+        if args.backend or args.record:
+            raise llm.BackendError("--replay cannot be combined with --backend or --record")
+        return llm.ReplayBackend(args.replay, args.model)
+    if args.backend is None:
+        if args.record or args.model:
+            raise llm.BackendError("--record and --model need --backend")
+        return None
+    live: llm.Backend
+    if args.backend == "api":
+        live = llm.AnthropicBackend(args.model or llm.DEFAULT_MODEL)
+    else:
+        live = llm.ClaudeCliBackend(args.model or llm.CLI_MODEL)
+    return llm.RecordingBackend(live, args.record) if args.record else live
+
+
+def _advise(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    person_id, metrics = _person(daily.read(args.file), args.person)
+    analysis = analyse_person(person_id, metrics, rules)
+    result = advice.advise(analysis, rules, safety_rules, _backend(args), args.as_of)
+    print(f"{person_id}, advice as of {result.as_of}: {result.kind}")
+    print(f"  findings considered: {', '.join(f.id for f in result.findings) or 'none'}")
+    for flag in result.red_flags:
+        print(f"  RED FLAG {flag.rule.id}, {flag.start} to {flag.end}")
+    if result.model_called:
+        print(
+            f"  model {result.model}: {result.input_tokens:,} input and "
+            f"{result.output_tokens:,} output tokens, {result.seconds:.1f} s"
+        )
+    print()
+    if result.kind == advice.ADVICE:
+        for sentence in result.sentences:
+            print(f"{sentence.text}  [{', '.join(sentence.finding_ids)}]")
+    else:
+        print(result.text)
+    if result.note:
+        print(f"\nnote: {result.note}")
+    if result.dropped:
+        print(f"\nremoved by the checks ({len(result.dropped)}):")
+        for dropped in result.dropped:
+            print(f"  {dropped.text!r}: {dropped.reason}")
+    if args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(result.as_dict(), indent=1, ensure_ascii=False) + "\n"
+        Path(args.json).write_text(text, encoding="utf-8")
+        print(f"\nwrote {args.json}")
+    return 0
 
 
 def _baseline(args: argparse.Namespace) -> int:
@@ -158,8 +226,13 @@ def _report(args: argparse.Namespace) -> int:
         truth = synth.read_truth(args.truth).get(person_id)
         if truth is None:
             raise daily.DataError(f"{args.truth}: no truth for {person_id!r}")
-    flags = safety.red_flags(analysis.scored, safety.load(args.safety))
-    page = report.render(analysis, metrics, rules, truth, red_flags=flags)
+    safety_rules = safety.load(args.safety)
+    flags = safety.red_flags(analysis.scored, safety_rules)
+    backend = _backend(args)
+    shown = advice.advise(analysis, rules, safety_rules, backend, args.as_of)
+    if backend is None and shown.kind == advice.FALLBACK:
+        shown = None  # advice needs a model and none was asked for: leave the section out
+    page = report.render(analysis, metrics, rules, truth, red_flags=flags, advice=shown)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(page, encoding="utf-8")
     print(f"{person_id}: {len(analysis.findings)} findings; wrote {args.out}")
@@ -277,7 +350,23 @@ def build_parser() -> argparse.ArgumentParser:
     page.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
     page.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     page.add_argument("--out", required=True, help="the HTML file to write")
+    page.add_argument(
+        "--as-of", type=date.fromisoformat, help="advice date; default: the last day with data"
+    )
+    _model_options(page)
     page.set_defaults(run=_report)
+
+    tell = commands.add_parser("advise", help="advice for one person, checked against the rules")
+    tell.add_argument("file")
+    tell.add_argument("--person", help="person id (needed when the file has several people)")
+    tell.add_argument(
+        "--as-of", type=date.fromisoformat, help="advice date; default: the last day with data"
+    )
+    tell.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    tell.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    tell.add_argument("--json", help="also write the advice and its checks to this JSON file")
+    _model_options(tell)
+    tell.set_defaults(run=_advise)
     return parser
 
 
@@ -293,7 +382,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The reader went away (for example `| head`): stop quietly, as other tools do.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
-    except (daily.DataError, rules_module.RulesError, safety.SafetyError, OSError) as exc:
+    except (
+        daily.DataError,
+        rules_module.RulesError,
+        safety.SafetyError,
+        llm.BackendError,
+        OSError,
+    ) as exc:
         print(f"bodybaseline: {exc}", file=sys.stderr)
         return 2
 

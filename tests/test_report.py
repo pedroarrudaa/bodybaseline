@@ -1,4 +1,6 @@
 from bodybaseline import rules as rules_module
+from bodybaseline import safety
+from bodybaseline.advice import ADVICE, ESCALATION, Advice, Dropped, Sentence
 from bodybaseline.cli import main
 from bodybaseline.daily import Metric
 from bodybaseline.findings import analyse_person
@@ -72,3 +74,33 @@ def test_report_command(tmp_path, capsys):
     assert "wrote" in capsys.readouterr().out
     text = page.read_text()
     assert "time zone: " in text and Metric.SLEEP_DURATION.label.capitalize() in text
+
+
+def test_report_shows_checked_advice_with_links_to_findings():
+    person = generate_person("p001", seed=7, scenarios=["illness_onset"])
+    metrics = person_data(person)
+    analysis = analyse_person("p001", metrics, RULES)
+    last = analysis.findings[-1]
+    number = f"F{len(analysis.findings)}"
+    shown = Advice(
+        person_id="p001",
+        as_of=last.end,
+        kind=ADVICE,
+        text="Rest for a few days.",
+        findings=(last,),
+        sentences=(Sentence("Rest for a few days.", (last.id,)),),
+        dropped=(Dropped("Aim for 9 h.", (last.id,), "numbers not in the cited findings: 9"),),
+        model="claude-opus-5",
+    )
+    page = render(analysis, metrics, RULES, advice=shown)
+    assert "<h2>Advice</h2>" in page
+    assert f"Rest for a few days.<a class='cite' href='#{number}'" in page
+    assert f"<div class='card' id='{number}'>" in page
+    assert "Written by claude-opus-5 from the findings only." in page
+    assert "Removed by the checks (1)" in page and "numbers not in the cited findings" in page
+
+    rules = safety.load()
+    escalated = Advice("p001", last.end, ESCALATION, rules.escalation)
+    page = render(analysis, metrics, RULES, advice=escalated)
+    assert "Talk to a doctor" in page and "No model was asked." in page
+    assert render(analysis, metrics, RULES).count("<h2>Advice</h2>") == 0

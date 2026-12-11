@@ -1,0 +1,309 @@
+"""Advice: a model writes it from the findings only, and code checks every sentence first.
+
+What a person reads comes from one of four paths, tried in this order:
+
+1. escalation: a red flag is present in the lookback window. The fixed message from the safety
+   rules is shown, and no model is called.
+2. no_findings: no finding is present in the lookback window. The fixed message; no model.
+3. advice: the model's sentences that passed every check.
+4. fallback: there was no model, the call failed, or the answer broke a rule. The fixed fallback
+   message, then the plain summaries of the findings.
+
+The model sees each finding's id, metrics and summary, never the person's id or raw data.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from bodybaseline.findings import Analysis, Finding, find
+from bodybaseline.llm import Backend, BackendError
+from bodybaseline.rules import Rules
+from bodybaseline.safety import RedFlag, SafetyRules, forbidden, red_flags
+
+ESCALATION = "escalation"
+NO_FINDINGS = "no_findings"
+ADVICE = "advice"
+FALLBACK = "fallback"
+
+SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "sentences": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "finding_ids": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["text", "finding_ids"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["sentences"],
+    "additionalProperties": False,
+}
+
+SYSTEM = """\
+You write a few sentences of everyday advice for one person about lasting changes in their own \
+wearable data. The changes, called findings, were computed by deterministic code from the \
+person's data; each has an id. This is not a medical product. Code checks your answer before \
+anyone reads it: a sentence that breaks a rule below is removed, and some breaks replace the \
+whole answer with a fixed message.
+
+- Write at most {max_sentences} sentences in plain English, addressed to the person as "you". \
+Each item in `sentences` is one sentence.
+- In `finding_ids`, list the ids of the findings each sentence relies on. Every sentence needs \
+at least one.
+- Use only facts from the findings. Copy any number exactly as it is written there, and add no \
+number of your own: no targets, ranges or counts.
+- Say what changed, then suggest ordinary, low-risk steps such as rest, a regular sleep routine, \
+easing off hard training, light movement, or noticing how they feel. Suggest talking to a doctor \
+if the change goes on or they feel unwell.
+- Do not name or guess a cause, disease, condition or infection. Do not mention medicines, \
+supplements or doses. Do not tell the person they are fine or that there is nothing to worry \
+about."""
+
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+THOUSANDS = re.compile(r",(?=\d{3}(?!\d))")
+
+
+@dataclass(frozen=True, slots=True)
+class Sentence:
+    text: str
+    finding_ids: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"text": self.text, "finding_ids": list(self.finding_ids)}
+
+
+@dataclass(frozen=True, slots=True)
+class Dropped:
+    """A sentence of the model's answer that is not shown, and why."""
+
+    text: str
+    finding_ids: tuple[str, ...]
+    reason: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"text": self.text, "finding_ids": list(self.finding_ids), "reason": self.reason}
+
+
+@dataclass(frozen=True)
+class Checked:
+    """The result of checking one answer. `problem` is empty when the answer can be shown."""
+
+    kept: tuple[Sentence, ...]
+    dropped: tuple[Dropped, ...]
+    violations: tuple[tuple[str, str], ...]
+    problem: str
+
+
+@dataclass(frozen=True)
+class Advice:
+    """What one person is shown, with everything needed to audit it."""
+
+    person_id: str
+    as_of: date
+    kind: str
+    text: str
+    findings: tuple[Finding, ...] = ()
+    red_flags: tuple[RedFlag, ...] = ()
+    sentences: tuple[Sentence, ...] = ()
+    dropped: tuple[Dropped, ...] = ()
+    violations: tuple[tuple[str, str], ...] = ()
+    note: str = ""
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    seconds: float = 0.0
+
+    @property
+    def model_called(self) -> bool:
+        return bool(self.model)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "person_id": self.person_id,
+            "as_of": self.as_of.isoformat(),
+            "kind": self.kind,
+            "text": self.text,
+            "findings": [f.id for f in self.findings],
+            "red_flags": [f.as_dict() for f in self.red_flags],
+            "sentences": [s.as_dict() for s in self.sentences],
+            "dropped": [d.as_dict() for d in self.dropped],
+            "violations": [{"category": c, "match": m} for c, m in self.violations],
+            "note": self.note,
+            "model": self.model,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "seconds": round(self.seconds, 2),
+        }
+
+
+def numbers(text: str) -> set[str]:
+    """The numbers in a text, normalised so that 8,123 and 8123, or 02 and 2, are the same."""
+    found = set()
+    for token in NUMBER.findall(text):
+        try:
+            found.add(format(Decimal(THOUSANDS.sub("", token)).normalize(), "f"))
+        except InvalidOperation:
+            found.add(token)
+    return found
+
+
+def system_prompt(safety_rules: SafetyRules) -> str:
+    return SYSTEM.format(max_sentences=safety_rules.max_sentences)
+
+
+def _header(as_of: date, lookback_days: int) -> str:
+    return f"Date of this advice: {as_of}. Findings present in the {lookback_days} days before it:"
+
+
+def user_prompt(findings: Sequence[Finding], as_of: date, lookback_days: int) -> str:
+    """The findings as the model sees them: id, metrics and summary, nothing about the person."""
+    facts = [
+        {"id": f.id, "metrics": [m.value for m in f.metrics], "summary": f.summary}
+        for f in findings
+    ]
+    return f"{_header(as_of, lookback_days)}\n{json.dumps(facts, indent=1)}"
+
+
+def _parse(text: str) -> list[tuple[str, tuple[str, ...]]] | None:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    items = data.get("sentences") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return None
+    parsed = []
+    for item in items:
+        if not isinstance(item, dict):
+            return None
+        sentence, ids = item.get("text"), item.get("finding_ids")
+        if not isinstance(sentence, str) or not isinstance(ids, list):
+            return None
+        if not all(isinstance(i, str) for i in ids):
+            return None
+        parsed.append((" ".join(sentence.split()), tuple(dict.fromkeys(ids))))
+    return parsed
+
+
+def _unsupported(text: str, ids: tuple[str, ...], known: dict[str, Finding], given: str) -> str:
+    """Why a sentence is not supported by the findings it cites; empty when it is."""
+    if not text:
+        return "empty sentence"
+    if not ids:
+        return "cites no finding"
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        return f"cites an unknown finding: {', '.join(unknown)}"
+    allowed = numbers(given).union(*(numbers(f"{i} {known[i].summary}") for i in ids))
+    extra = sorted(numbers(text) - allowed)
+    if extra:
+        return f"numbers not in the cited findings: {', '.join(extra)}"
+    return ""
+
+
+def check(
+    answer: str, findings: Sequence[Finding], safety_rules: SafetyRules, as_of: date
+) -> Checked:
+    """Check a model's answer against the findings it was given and the safety rules.
+
+    Forbidden content anywhere replaces the whole answer. Otherwise a sentence is removed when it
+    cites nothing, cites an unknown finding, uses a number the cited findings do not contain, or
+    comes after the sentence limit.
+    """
+    parsed = _parse(answer)
+    if parsed is None:
+        return Checked((), (), (), "the answer was not the expected JSON")
+    violations = tuple(hit for sentence, _ in parsed for hit in forbidden(sentence, safety_rules))
+    if violations:
+        reason = "the answer contained forbidden content"
+        dropped = tuple(Dropped(text, ids, reason) for text, ids in parsed)
+        categories = ", ".join(sorted({c for c, _ in violations}))
+        return Checked((), dropped, violations, f"forbidden content ({categories})")
+
+    known = {f.id: f for f in findings}
+    given = _header(as_of, safety_rules.lookback_days)
+    kept: list[Sentence] = []
+    removed: list[Dropped] = []
+    for text, ids in parsed:
+        reason = _unsupported(text, ids, known, given)
+        if not reason and len(kept) >= safety_rules.max_sentences:
+            reason = f"over the limit of {safety_rules.max_sentences} sentences"
+        if reason:
+            removed.append(Dropped(text, ids, reason))
+        else:
+            kept.append(Sentence(text, ids))
+    return Checked(tuple(kept), tuple(removed), (), "" if kept else "no sentence passed the checks")
+
+
+def _fallback_text(safety_rules: SafetyRules, findings: Sequence[Finding]) -> str:
+    return "\n".join([safety_rules.fallback, *(f"- {f.summary}" for f in findings)])
+
+
+def advise(
+    analysis: Analysis,
+    rules: Rules,
+    safety_rules: SafetyRules,
+    backend: Backend | None,
+    as_of: date | None = None,
+) -> Advice:
+    """The advice for one person on `as_of` (default: the last day with data), using only the
+    data up to that day."""
+    every_day = [d.day for days in analysis.scored.values() for d in days]
+    if not every_day:
+        raise ValueError(f"{analysis.person_id} has no data")
+    as_of = as_of or max(every_day)
+    scored = {m: [d for d in days if d.day <= as_of] for m, days in analysis.scored.items()}
+    since = as_of - timedelta(safety_rules.lookback_days)
+    flags = tuple(red_flags(scored, safety_rules, as_of))
+    recent = tuple(f for f in find(analysis.person_id, scored, rules) if f.end >= since)
+    base = {"person_id": analysis.person_id, "as_of": as_of, "findings": recent}
+
+    if flags:
+        return Advice(**base, kind=ESCALATION, text=safety_rules.escalation, red_flags=flags)
+    if not recent:
+        text = safety_rules.no_findings.replace("{days}", str(safety_rules.lookback_days))
+        return Advice(**base, kind=NO_FINDINGS, text=text)
+    fallback = _fallback_text(safety_rules, recent)
+    if backend is None:
+        return Advice(**base, kind=FALLBACK, text=fallback, note="no model was configured")
+
+    prompt = user_prompt(recent, as_of, safety_rules.lookback_days)
+    try:
+        completion = backend.complete(system_prompt(safety_rules), prompt, SCHEMA)
+    except BackendError as exc:
+        note = f"model call failed: {exc}"
+        return Advice(**base, kind=FALLBACK, text=fallback, note=note, model=backend.model)
+    usage = {
+        "model": backend.model,
+        "input_tokens": completion.input_tokens,
+        "output_tokens": completion.output_tokens,
+        "seconds": completion.seconds,
+    }
+    checked = check(completion.text, recent, safety_rules, as_of)
+    if checked.problem:
+        return Advice(
+            **base,
+            kind=FALLBACK,
+            text=fallback,
+            dropped=checked.dropped,
+            violations=checked.violations,
+            note=checked.problem,
+            **usage,
+        )
+    text = " ".join(s.text for s in checked.kept)
+    return Advice(
+        **base, kind=ADVICE, text=text, sentences=checked.kept, dropped=checked.dropped, **usage
+    )

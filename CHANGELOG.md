@@ -16,7 +16,17 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - `bodybaseline report` writes one person's report as a self-contained HTML page. It shows the findings with their evidence, then each metric against the usual range with finding periods, device and time-zone changes, a hover readout, a table view and dark mode.
 - Safety rules in their own file, meant for a health professional: red flags that always produce a fixed escalation message, and forbidden-content patterns (diagnosis, medication, dosage, false reassurance). Every clinical threshold ships as a placeholder and the tool says so. `bodybaseline safety` shows the rules and checks sentences; `findings` and `report` list red flags.
 - A `very_high_resting_heart_rate` scenario, generated only when asked for by name, to test escalation.
+- Advice with checked evidence (`bodybaseline advise`, and an Advice section in `report`).
+  - A red flag gives the fixed escalation message, and no recent finding gives a fixed message; neither calls a model.
+  - Otherwise a model writes sentences from the findings only, as structured output, each citing finding ids.
+  - Code removes a sentence that cites nothing, cites an unknown finding, uses a number that is not in the findings it cites, or goes past the sentence limit.
+  - Forbidden content anywhere replaces the whole answer with the fallback message and the plain finding summaries.
+  - `--as-of` gives the advice for a past date from the data up to that date.
+  - `--backend`, `--model`, `--record` and `--replay` choose the model or a recording.
+  - A recorded demo answer is in `recordings/`.
 
 ### Changed
 
+- A red flag now counts while it is present in the lookback window, however long ago it was confirmed. Before, a red flag confirmed more than 14 days earlier stopped escalating even when it was still present.
+- `claude -p` runs on `claude-opus-5` by default, since the CLI does not accept the 5.5 id. A replay with no model given uses the only model in the recording.
 - Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.

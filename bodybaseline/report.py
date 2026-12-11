@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from bodybaseline import display
+from bodybaseline.advice import ADVICE, ESCALATION, NO_FINDINGS, Advice
 from bodybaseline.baseline import DayStatus, ScoredDay
 from bodybaseline.daily import DEFINITIONS, Metric, Series
 from bodybaseline.findings import Analysis, Finding
@@ -71,6 +72,11 @@ p { margin: 0 0 8px; }
   color: #0b0b0b; }
 .chip.critical { background: #dc3c3d; color: #ffffff; }
 .card.flag { border-color: #dc3c3d; }
+.cite { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px;
+  margin-left: 4px; border-radius: 999px; border: 1px solid var(--border);
+  color: var(--text-primary); text-decoration: none; vertical-align: 1px; }
+.cite:hover, .cite:focus { border-color: var(--text-secondary); }
+.advice ul, .removed ul { margin: 4px 0 8px; padding-left: 20px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px;
   font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
@@ -442,12 +448,61 @@ def _flag_card(flag: RedFlag) -> str:
     )
 
 
+def _cite(finding_id: str, numbers: dict[str, str]) -> str:
+    number = numbers.get(finding_id)
+    if number is None:
+        return f"<span class='cite'>{_e(finding_id)}</span>"
+    return f"<a class='cite' href='#{number}' title='{_e(finding_id)}'>{number}</a>"
+
+
+def _advice_card(advice: Advice, numbers: dict[str, str]) -> str:
+    """What the person is shown, then how it was made and what the checks removed."""
+    if advice.kind == ESCALATION:
+        head = "<span class='chip critical'>&#9888; Talk to a doctor</span>"
+        body = f"<p>{_e(advice.text)}</p>"
+        how = "A red flag is present, so this fixed message replaces advice. No model was asked."
+    elif advice.kind == NO_FINDINGS:
+        head, body = "", f"<p>{_e(advice.text)}</p>"
+        how = "Fixed message from the safety rules. No model was asked."
+    elif advice.kind == ADVICE:
+        head = ""
+        body = "".join(
+            f"<p>{_e(s.text)}{''.join(_cite(i, numbers) for i in s.finding_ids)}</p>"
+            for s in advice.sentences
+        )
+        how = (
+            f"Written by {_e(advice.model)} from the findings only. Every sentence cites the "
+            "findings it relies on and passed the safety checks."
+        )
+    else:
+        intro, *summaries = advice.text.split("\n")
+        items = "".join(f"<li>{_e(s.removeprefix('- '))}</li>" for s in summaries)
+        head, body = "", f"<p>{_e(intro)}</p><ul>{items}</ul>"
+        how = f"Fallback message: {_e(advice.note)}."
+    removed = ""
+    if advice.dropped:
+        rows = "".join(
+            f"<li>&ldquo;{_e(d.text)}&rdquo; &mdash; {_e(d.reason)}</li>" for d in advice.dropped
+        )
+        removed = (
+            f"<details class='removed'><summary>Removed by the checks ({len(advice.dropped)})"
+            f"</summary><ul>{rows}</ul></details>"
+        )
+    flag_class = " flag" if advice.kind == ESCALATION else ""
+    head = f"<div class='finding-head'>{head}</div>" if head else ""
+    return (
+        f"<div class='card advice{flag_class}'>{head}{body}<p class='muted'>{how} As of "
+        f"{advice.as_of}.</p>{removed}</div>"
+    )
+
+
 def render(
     analysis: Analysis,
     series: dict[Metric, Series],
     rules: Rules,
     truth: Truth | None = None,
     red_flags: Sequence[RedFlag] = (),
+    advice: Advice | None = None,
 ) -> str:
     """The report for one person as a complete HTML page."""
     every_day = [d.day for days in analysis.scored.values() for d in days]
@@ -455,10 +510,14 @@ def render(
         raise ValueError(f"{analysis.person_id} has no data")
     first, last = min(every_day), max(every_day)
     numbered = [(f"F{i}", f) for i, f in enumerate(analysis.findings, start=1)]
+    advice_section = ""
+    if advice is not None:
+        advice_section = "<h2>Advice</h2>" + _advice_card(advice, {f.id: n for n, f in numbered})
 
     if numbered:
         cards = "".join(
-            f"<div class='card'><div class='finding-head'><span class='chip'>&#9650; {n}</span>"
+            f"<div class='card' id='{n}'><div class='finding-head'><span class='chip'>"
+            f"&#9650; {n}</span>"
             f"<h3>{_e(f.label.replace('_', ' '))}</h3><span class='muted'>confirmed "
             f"{f.confirmed_on} &middot; strength {f.strength:.1f} spreads &middot; "
             f"<code>{_e(f.id)}</code></span></div><p>{_e(f.summary)}</p>{_evidence(f)}</div>"
@@ -509,6 +568,7 @@ def render(
 <div class="notice"><p><strong>Not a medical device.</strong> Findings describe changes in the
 data against this person's own usual range. They do not diagnose and are not medical
 advice.{_e(synthetic)}</p></div>
+{advice_section}
 {"<h2>Red flags</h2>" + flag_cards if red_flags else ""}
 <h2>Findings</h2>
 {cards}

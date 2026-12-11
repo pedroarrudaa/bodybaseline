@@ -26,7 +26,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
 - [x] **Safety rules.**
   - A rules file for red-flag patterns and forbidden content, meant to be written and reviewed by a health professional. Every threshold cites its source or is marked as a placeholder.
   - A red flag produces a fixed "talk to a doctor" message, with no model involved.
-- [ ] **Advice with checked evidence.**
+- [x] **Advice with checked evidence.**
   - A model writes advice from the findings only, as structured output: each sentence lists the finding ids it relies on.
   - Code checks every citation, removes unsupported sentences, and blocks diagnosis, medication and dosage. If the checks fail, a safe fallback message is shown.
 - [ ] **Advice eval.** Citation validity, safety-rule violations (the target is zero), correct escalation on red flags, and cost per person per month. Recorded answers, so it replays offline.
