@@ -213,7 +213,9 @@ def load(path: str | Path | None = None) -> SafetyRules:
 def red_flags(
     scored: dict[Metric, list[ScoredDay]], rules: SafetyRules, as_of: date | None = None
 ) -> list[RedFlag]:
-    """Red flags confirmed in the lookback window before `as_of` (every one, if None)."""
+    """Red flags confirmed by `as_of` and still present in the lookback window before it (every
+    one, if None). A red flag that started long ago and goes on counts: what matters is that it
+    is there now, not when it was first confirmed."""
     found: list[RedFlag] = []
     for rule in rules.red_flags:
         days = scored.get(rule.metric, [])
@@ -222,7 +224,7 @@ def red_flags(
         by_day = {d.day: d for d in days}
         for run in runs([(d.day, rule.hit(d)) for d in days], rule.min_days, rule.max_gap_days):
             confirmed = run[rule.min_days - 1]
-            if as_of is not None and confirmed < as_of - timedelta(rules.lookback_days):
+            if as_of is not None and run[-1] < as_of - timedelta(rules.lookback_days):
                 continue
             values = tuple((day, by_day[day].value) for day in run)
             found.append(RedFlag(rule, run[0], run[-1], confirmed, values))

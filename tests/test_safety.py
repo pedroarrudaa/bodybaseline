@@ -61,6 +61,14 @@ def test_lookback_window():
     assert safety.red_flags(data, RULES, as_of=D0 + timedelta(1)) == []  # not confirmed yet
 
 
+def test_a_long_red_flag_still_present_counts():
+    """Confirmed 37 days before the advice date, but still going: it must escalate."""
+    data = {RHR: days([104] * 40)}
+    (flag,) = safety.red_flags(data, RULES, as_of=D0 + timedelta(39))
+    assert flag.confirmed_on == D0 + timedelta(2)
+    assert flag.end == D0 + timedelta(39)
+
+
 @pytest.mark.parametrize(
     ("text", "category"),
     [

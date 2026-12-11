@@ -20,7 +20,8 @@ no_findings = "No lasting change from your usual range in the last {days} days."
 fallback = "We could not write checked advice this time. Here is what changed in your data:"
 
 [advice]
-# Findings and red flags confirmed in this many days before the advice date are considered.
+# Findings and red flags present on any of this many days before the advice date are considered,
+# however long ago they started.
 lookback_days = 14
 # A model's answer is cut to this many sentences; the rest are counted as dropped.
 max_sentences = 4
