@@ -13,6 +13,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Findings: lasting deviations in the direction that matters, with a persistence rule that tolerates a missing day, and patterns across metrics (`recovery_strain`). Each finding carries its start, end, confirmation day, strength and every data point behind it. Thresholds live in the rules file. `bodybaseline findings` prints them or writes JSON.
 - Detection eval: three methods on the same people and rules (personal, personal without artefact handling, population reference), with detection per scenario and its 95 % Wilson interval, median delay, false alarms per person-month and artefacts that raised a finding. `bodybaseline eval` writes the report with its date, command, data and machine.
 - Rules can average a metric's score over several days (`average_days`), for changes that accumulate such as sleep debt.
+- `bodybaseline report` writes one person's report as a self-contained HTML page. It shows the findings with their evidence, then each metric against the usual range with finding periods, device and time-zone changes, a hover readout, a table view and dark mode.
 
 ### Changed
 

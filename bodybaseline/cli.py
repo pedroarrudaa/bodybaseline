@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import daily, display, evaluate, synth
+from bodybaseline import daily, display, evaluate, report, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -115,6 +115,22 @@ def _eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    person_id, metrics = _person(daily.read(args.file), args.person)
+    analysis = analyse_person(person_id, metrics, rules)
+    truth = None
+    if args.truth:
+        truth = synth.read_truth(args.truth).get(person_id)
+        if truth is None:
+            raise daily.DataError(f"{args.truth}: no truth for {person_id!r}")
+    page = report.render(analysis, metrics, rules, truth)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(page, encoding="utf-8")
+    print(f"{person_id}: {len(analysis.findings)} findings; wrote {args.out}")
+    return 0
+
+
 def _synth(args: argparse.Namespace) -> int:
     if args.scenario is not None:
         people = [
@@ -205,6 +221,14 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--out", help="also write the report to this Markdown file")
     ev.add_argument("--json", help="also write the results to this JSON file")
     ev.set_defaults(run=_eval)
+
+    page = commands.add_parser("report", help="write one person's report as an HTML page")
+    page.add_argument("file")
+    page.add_argument("--person", help="person id (needed when the file has several people)")
+    page.add_argument("--truth", help="truth.json from `bodybaseline synth`, to show scenarios")
+    page.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    page.add_argument("--out", required=True, help="the HTML file to write")
+    page.set_defaults(run=_report)
     return parser
 
 

@@ -139,6 +139,21 @@ All three methods use the same rules: thresholds, persistence and patterns. Only
 
 **Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](docs/results/detection-2026-12-11.md).
 
+## Report
+
+`bodybaseline report` writes one self-contained HTML page per person. It needs no network and fits in an e-mail attachment:
+
+```bash
+bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json --out data/reports/demo.html
+```
+
+- **Findings first**, each with the data points behind it.
+- **Then one chart per metric:** the daily values against the person's usual range and usual level, with finding periods, device and time-zone changes marked.
+- **Reading values:** a hover readout, also reachable with the arrow keys, and a table view for every chart.
+- **Synthetic data:** `--truth` adds the injected scenarios under each chart, so the findings can be checked against what really happened.
+
+![The report for the demo person: two findings, then resting heart rate against the usual range](docs/img/report-demo.png)
+
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).

@@ -22,6 +22,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
 - [x] **Detection eval.**
   - On a fixed set of synthetic people: detection rate per scenario, false alarms per person per month, and detection delay in days.
   - A simple fixed-threshold baseline (population averages) as the comparison.
+- [x] **Person report.** One self-contained HTML page per person: the findings with their evidence, then each metric against the usual range, with device and time-zone changes marked, a hover readout, a table view and dark mode.
 - [ ] **Safety rules.**
   - A rules file for red-flag patterns and forbidden content, meant to be written and reviewed by a health professional. Every threshold cites its source or is marked as a placeholder.
   - A red flag produces a fixed "talk to a doctor" message, with no model involved.
