@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 DEFAULT_MODEL = "claude-opus-5-5"
+# The Claude Code CLI does not accept the 5.5 id, so `claude -p` runs on this one.
+CLI_MODEL = "claude-opus-5"
 
 
 @dataclass(frozen=True)
@@ -79,7 +81,7 @@ class ClaudeCliBackend:
     Useful in development on a Claude subscription instead of API credits.
     """
 
-    def __init__(self, model: str = DEFAULT_MODEL, timeout_s: float = 300.0, workdir: str = "."):
+    def __init__(self, model: str = CLI_MODEL, timeout_s: float = 300.0, workdir: str = "."):
         self.model = model
         self.timeout_s = timeout_s
         self.workdir = workdir
@@ -154,13 +156,22 @@ class RecordingBackend:
 
 
 class ReplayBackend:
-    """Answers from a recording, so demos and tests run offline and cost nothing."""
+    """Answers from a recording, so demos and tests run offline and cost nothing.
 
-    def __init__(self, path: str | Path, model: str = DEFAULT_MODEL):
+    With no model given, the recording must hold answers from a single model, and that one is
+    used.
+    """
+
+    def __init__(self, path: str | Path, model: str | None = None):
+        rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines()]
+        if model is None:
+            models = sorted({row["model"] for row in rows})
+            if len(models) != 1:
+                raise BackendError(f"{path}: choose a model, the recording has {models or 'none'}")
+            model = models[0]
         self.model = model
         self._answers: dict[str, Completion] = {}
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
+        for row in rows:
             if row["model"] == model:
                 self._answers[row["key"]] = Completion(
                     row["text"], row["input_tokens"], row["output_tokens"], row["seconds"]

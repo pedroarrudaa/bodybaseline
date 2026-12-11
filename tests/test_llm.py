@@ -81,3 +81,17 @@ def test_anthropic_backend_request_shape():
     assert body["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
     assert "thinking" not in body and "temperature" not in body
     assert result.text == ANSWER and result.input_tokens == 321
+
+
+def test_replay_picks_the_only_recorded_model(tmp_path):
+    path = tmp_path / "rec.jsonl"
+    RecordingBackend(Scripted(), path).complete("system", "prompt", SCHEMA)
+    assert ReplayBackend(path).model == "scripted"
+
+    class Other(Scripted):
+        model = "other"
+
+    RecordingBackend(Other(), path).complete("system", "prompt", SCHEMA)
+    with pytest.raises(BackendError, match="choose a model"):
+        ReplayBackend(path)
+    assert ReplayBackend(path, model="other").model == "other"
