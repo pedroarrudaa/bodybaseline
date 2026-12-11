@@ -18,6 +18,7 @@ from bodybaseline import (
     daily,
     demo,
     display,
+    erase,
     evaluate,
     llm,
     openwearables,
@@ -27,7 +28,7 @@ from bodybaseline import (
 )
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
-from bodybaseline.findings import analyse, analyse_person
+from bodybaseline.findings import FINDINGS_SCHEMA, analyse, analyse_person
 
 
 def _person(observations: list[daily.Observation], person_id: str | None):
@@ -202,6 +203,7 @@ def _findings(args: argparse.Namespace) -> int:
                     )
     if args.json:
         document = {
+            "schema": FINDINGS_SCHEMA,
             "rules": {"path": rules.path, "version": rules.version},
             "people": [
                 {
@@ -437,6 +439,61 @@ def _check(args: argparse.Namespace) -> int:
     return 0
 
 
+def _erase(args: argparse.Namespace) -> int:
+    if not args.dry_run and not args.receipt:
+        raise daily.DataError("--receipt is needed, so that the erasure leaves a record")
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    done = erase.erase(args.person, args.paths, rules, safety_rules, dry_run=args.dry_run)
+    checked = [i for i in done.items if i.checked]
+    verb = "would be removed" if args.dry_run else "removed"
+    print(f"{args.person}: {len(done.items)} files, {len(checked)} recognised")
+    width = max((len(str(i.path)) for i in done.items), default=0)
+    for item in done.items:
+        if item.kind is None:
+            print(f"  {'not checked':<16} {str(item.path):<{width}}  {item.reason}")
+            continue
+        line = erase.result(item)
+        if args.dry_run and item.found:
+            line = line.replace("deleted", "to delete").replace("removed", verb)
+        print(f"  {item.kind:<16} {str(item.path):<{width}}  {line}")
+    if done.recordings:
+        print(f"recordings: {done.recordings}")
+    if args.dry_run:
+        print(f"dry run: {done.found} records of {args.person} found; nothing was changed")
+        return 0
+    gone = all(i.left == 0 for i in checked if i.kind not in (erase.RECEIPT, erase.EMPTY))
+    if gone:
+        print(f"read again: {args.person} is in none of the recognised files")
+    else:
+        left = [str(i.path) for i in checked if i.left != 0 and i.left is not None]
+        for item in checked:
+            if item.error:
+                print(f"error: {item.path} {item.error}")
+        unknown = [str(i.path) for i in checked if i.left is None and i.kind == erase.RECORDING]
+        for path in left:
+            print(f"read again: {args.person} is still in {path}")
+        for path in unknown:
+            print(f"read again: cannot tell whether {args.person} is in {path}")
+    reasons = []
+    failed = sum(bool(i.error) for i in checked)
+    if failed:
+        reasons.append(f"{failed} file{'s' if failed != 1 else ''} could not be changed")
+    if len(checked) < len(done.items):
+        missed = len(done.items) - len(checked)
+        reasons.append(f"{missed} file{'s' if missed != 1 else ''} not checked")
+    kept = sum(i.remaining_rows > 0 for i in checked if i.kind == erase.RECORDING)
+    if kept:
+        reasons.append(
+            f"{kept} recording{'s' if kept != 1 else ''} keep rows with no person id, which "
+            "could still be theirs; delete them to be sure"
+        )
+    print(f"complete: {'yes' if done.complete else 'no (' + '; '.join(reasons) + ')'}")
+    erase.write_receipt(done, args.receipt)
+    print(f"wrote {args.receipt}")
+    return 0 if done.complete else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bodybaseline",
@@ -467,6 +524,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pull.add_argument("--out", required=True, help="a .csv or .json file to write")
     pull.set_defaults(run=_fetch)
+
+    wipe = commands.add_parser(
+        "erase", help="remove one person from bodybaseline's files, and write a receipt"
+    )
+    wipe.add_argument("person", help="the person id to remove")
+    wipe.add_argument("paths", nargs="+", help="files and folders to erase the person from")
+    wipe.add_argument("--receipt", help="the receipt to write (JSON); needed unless --dry-run")
+    wipe.add_argument(
+        "--dry-run", action="store_true", help="show what would be removed, and change nothing"
+    )
+    wipe.add_argument(
+        "--rules", help="rules used to match the person's recorded prompts; default: shipped"
+    )
+    wipe.add_argument(
+        "--safety", help="safety rules used to match recorded prompts; default: shipped"
+    )
+    wipe.set_defaults(run=_erase)
 
     check = commands.add_parser("check", help="read a daily metrics file and summarise it")
     check.add_argument("file", help="a .csv or .json file of daily metrics")

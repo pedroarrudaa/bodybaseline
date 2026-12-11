@@ -17,6 +17,9 @@ from bodybaseline.baseline import ScoredDay, score_person
 from bodybaseline.daily import Metric, Observation, Series, group
 from bodybaseline.rules import MetricRules, PatternRules, Rules
 
+# The JSON that `bodybaseline findings --json` writes.
+FINDINGS_SCHEMA = "bodybaseline.findings/1"
+
 
 @dataclass(frozen=True, slots=True)
 class Evidence:

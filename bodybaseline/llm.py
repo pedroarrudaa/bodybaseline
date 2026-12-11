@@ -149,7 +149,8 @@ class ClaudeCliBackend:
         )
 
 
-def _key(model: str, system: str, prompt: str) -> str:
+def prompt_key(model: str, system: str, prompt: str) -> str:
+    """How a recording finds an answer again: a SHA-256 of model, system prompt and prompt."""
     return hashlib.sha256(f"{model}\x00{system}\x00{prompt}".encode()).hexdigest()
 
 
@@ -165,7 +166,7 @@ class RecordingBackend:
         completion = self.inner.complete(system, prompt, schema)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
-            record = {"key": _key(self.model, system, prompt), "model": self.model}
+            record = {"key": prompt_key(self.model, system, prompt), "model": self.model}
             handle.write(json.dumps({**record, **asdict(completion)}, ensure_ascii=False) + "\n")
         return completion
 
@@ -194,6 +195,6 @@ class ReplayBackend:
 
     def complete(self, system: str, prompt: str, schema: dict[str, Any]) -> Completion:
         try:
-            return self._answers[_key(self.model, system, prompt)]
+            return self._answers[prompt_key(self.model, system, prompt)]
         except KeyError:
             raise BackendError("no recorded answer for this prompt; re-record the eval") from None

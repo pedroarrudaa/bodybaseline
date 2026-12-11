@@ -163,6 +163,7 @@ What `result.as_dict()` holds:
 
 | Field | What it holds |
 |---|---|
+| `schema` | `bodybaseline.advice/1`, the version of this payload. |
 | `kind` | What to show. `escalation`: a red flag, so show `text`, the fixed message from the safety file. `no_findings`: nothing lasting changed recently; `text` says so. `advice`: show `sentences`. `fallback`: no model, a failed call, or an answer the checks rejected; `text` is the fixed fallback message with the plain finding summaries. |
 | `text` | The whole message as one text, for every kind. |
 | `sentences` | For `advice`: each sentence with the ids of the findings it relies on, so the product can link them. |
@@ -409,13 +410,33 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 - **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
 - **Consent before any model call.** The product records each person's answer as an event: consent given, with the version of the text they agreed to, or withdrawn. Right before a model call, bodybaseline takes the person's latest event at that moment; unless it is a consent given, no model is asked and the person gets the fallback. The check is made at the call, not on the date of the advice, so a person who withdrew is not sent to a model again, even for an earlier day. The advice JSON names the consent each call relied on.
 - **What a model sees:** the recent findings, each with its id, metrics, status and summary. It does not see the person id, the date of the advice or the daily values.
+- **Erasing one person.** `bodybaseline erase` removes a person from every file bodybaseline writes, leaves everyone else as they were, reads each file again, and writes a receipt with no health value in it:
+
+  ```console
+  $ bodybaseline erase p001 bodybaseline-demo --receipt erasure-p001.json
+  p001: 6 files, 6 recognised
+    model recording  bodybaseline-demo/advice-demo.jsonl  1 row removed
+    advice           bodybaseline-demo/advice.json        file deleted
+    consent          bodybaseline-demo/consent.json       1 event removed
+    daily data       bodybaseline-demo/daily.csv          694 rows removed
+    report           bodybaseline-demo/report.html        file deleted
+    synthetic truth  bodybaseline-demo/truth.json         1 entry removed
+  recordings: rows matched against 4 prompts rebuilt from the person's data in 1 daily file, with rules version 2 and safety rules version 1
+  read again: p001 is in none of the recognised files
+  complete: yes
+  wrote erasure-p001.json
+  ```
+
+  The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.4 s.
+
+  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows with no person id makes it say no and exit with 1. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy has started: a map of the data, no health values in diagnostics, and consent checked before every model call. Erasure and retention come next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is nearly done: a map of the data, no health values in diagnostics, consent checked before every model call, and erasure of one person with a receipt. A retention limit comes next.
 
 ## Development
 

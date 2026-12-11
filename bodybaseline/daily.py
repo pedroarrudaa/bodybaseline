@@ -156,7 +156,8 @@ def _field(record: Mapping[str, Any], name: str) -> str:
     return str(record[name]).strip()
 
 
-def _from_record(record: Mapping[str, Any], where: str) -> Observation:
+def from_record(record: Mapping[str, Any], where: str) -> Observation:
+    """One observation from a CSV row or a JSON record; `where` names it in an error."""
     try:
         metric = _metric(_field(record, "metric"))
         if _field(record, "unit") != metric.unit:
@@ -209,7 +210,7 @@ def read_csv(path: str | Path) -> list[Observation]:
         if absent:
             raise DataError(f"{path}: missing columns: {', '.join(absent)}")
         rows = [
-            (f"{path}:{line}", _from_record(row, f"{path}:{line}"))
+            (f"{path}:{line}", from_record(row, f"{path}:{line}"))
             for line, row in enumerate(reader, start=2)
             if not _missing(row["value"])
         ]
@@ -234,7 +235,7 @@ def read_json(path: str | Path) -> list[Observation]:
         if not isinstance(record, dict):
             raise DataError(f"{where}: must be an object")
         if not _missing(record.get("value")):
-            rows.append((where, _from_record(record, where)))
+            rows.append((where, from_record(record, where)))
     return _checked(rows)
 
 

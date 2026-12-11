@@ -1,0 +1,464 @@
+"""Erase one person from the files bodybaseline reads and writes, and write a receipt.
+
+`erase` takes files and folders. It reads every file first and recognises the kinds bodybaseline
+writes. In each one it removes only that person: their rows, events or entries, or the whole file
+when the file is only about them (the advice JSON and the report). Everyone else's records stay.
+A file it does not recognise is listed as not checked; nothing is passed over in silence.
+
+After the changes it reads every file again. The receipt says, for each file, what was removed and
+whether the person is gone, with a SHA-256 of the file before and after. It holds the person id
+and counts, never a health value. It calls the erasure complete only when every file was
+recognised and checked, and when no recording kept rows that might still be the person's.
+
+Model recordings hold no person id. Their rows are matched by rebuilding the person's prompts from
+their daily data, which is why everything is read before anything changes. A recording made with
+other rules, or another version of the prompt, cannot be matched: rows left in a recording keep
+the erasure from being called complete.
+
+What this cannot reach: backups, copies of these files elsewhere, and what was already sent to a
+model provider. Deleting a file also does not wipe the disk blocks it used; encryption at rest is
+what keeps those unreadable.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import os
+import shutil
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from importlib import metadata
+from pathlib import Path
+from typing import Any
+
+from bodybaseline import consent, daily, llm
+from bodybaseline.advice import PAYLOAD_SCHEMA, advise, system_prompt
+from bodybaseline.findings import FINDINGS_SCHEMA, analyse_person
+from bodybaseline.rules import Rules
+from bodybaseline.safety import SafetyRules
+
+SCHEMA = "bodybaseline.erasure/1"
+
+DAILY = "daily data"
+CONSENT = "consent"
+FINDINGS = "findings"
+ADVICE = "advice"
+REPORT = "report"
+RECORDING = "model recording"
+TRUTH = "synthetic truth"
+RECEIPT = "erasure receipt"
+EMPTY = "empty file"
+
+# The JSON files that list records, each with a person_id: schema -> (kind, unit).
+LISTS = {
+    daily.SCHEMA: (DAILY, "row"),
+    consent.SCHEMA: (CONSENT, "event"),
+    FINDINGS_SCHEMA: (FINDINGS, "entry"),
+}
+LIST_KEYS = {DAILY: "observations", CONSENT: "events", FINDINGS: "people", TRUTH: "people"}
+WHOLE_FILE = (ADVICE, REPORT)
+UNREADABLE = (OSError, ValueError, KeyError, TypeError, csv.Error)
+
+
+@dataclass
+class Item:
+    """One file: what it is, how many of the person's records it held, and what is left."""
+
+    path: Path
+    kind: str | None
+    reason: str = ""
+    unit: str = ""
+    found: int = 0
+    before: str = ""
+    after: str | None = None
+    left: int | None = None
+    remaining_rows: int = 0
+    error: str = ""
+
+    @property
+    def checked(self) -> bool:
+        return self.kind is not None
+
+    @property
+    def clear(self) -> bool:
+        """Read again after the erasure, the file holds nothing of the person that could be told
+        apart, and, for a recording, no row is left that could still be theirs."""
+        if self.kind is None:
+            return False
+        if self.kind in (RECEIPT, EMPTY):
+            return True
+        return self.left == 0 and self.remaining_rows == 0 and not self.error
+
+
+@dataclass
+class Erasure:
+    person_id: str
+    items: list[Item]
+    recordings: str = ""
+    dry_run: bool = False
+    at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    @property
+    def found(self) -> int:
+        return sum(i.found for i in self.items)
+
+    @property
+    def complete(self) -> bool:
+        return not self.dry_run and all(i.clear for i in self.items)
+
+    def as_dict(self) -> dict[str, Any]:
+        files = []
+        for item in self.items:
+            record: dict[str, Any] = {"path": str(item.path), "kind": item.kind}
+            if item.kind is None:
+                record["not_checked"] = item.reason
+            else:
+                record |= {
+                    "found": item.found,
+                    "unit": item.unit,
+                    "result": result(item),
+                    "sha256_before": item.before,
+                    "sha256_after": item.after,
+                    "person_left": item.left,
+                }
+                if item.remaining_rows:
+                    record["rows_left_without_a_person_id"] = item.remaining_rows
+                if item.error:
+                    record["error"] = item.error
+            files.append(record)
+        return {
+            "schema": SCHEMA,
+            "person_id": self.person_id,
+            "erased_at": self.at.isoformat(timespec="seconds"),
+            "bodybaseline": _version(),
+            "complete": self.complete,
+            "records_removed": self.found,
+            "recordings": self.recordings,
+            "files": files,
+            "not_reached": (
+                "backups, copies of these files elsewhere, and what was already sent to a model "
+                "provider; deleted files are not wiped from the disk"
+            ),
+        }
+
+
+def _version() -> str:
+    try:
+        return metadata.version("bodybaseline")
+    except metadata.PackageNotFoundError:
+        return "unknown"
+
+
+def result(item: Item) -> str:
+    if item.kind is None:
+        return f"not checked: {item.reason}"
+    if item.error:
+        return item.error
+    if item.kind == RECEIPT:
+        return "kept: a receipt of an earlier erasure"
+    if item.kind == EMPTY or not item.found:
+        return "nothing of this person"
+    if item.unit == "file":
+        return "file deleted"
+    return f"{item.found} {item.unit}{'s' if item.found != 1 else ''} removed"
+
+
+class _Meta(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.meta: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "meta":
+            values = dict(attrs)
+            if values.get("name"):
+                self.meta[str(values["name"])] = values.get("content") or ""
+
+
+def _meta(path: Path) -> dict[str, str]:
+    parser = _Meta()
+    parser.feed(path.read_text(encoding="utf-8"))
+    return parser.meta
+
+
+def _jsonl(path: Path) -> list[Any]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def _json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def classify(path: Path) -> tuple[str | None, str, str]:
+    """(kind, unit, reason): the kind of file and the unit its records come in, or None and why
+    the file is not checked."""
+    suffix = path.suffix.lower()
+    try:
+        if path.stat().st_size == 0:
+            return EMPTY, "", ""
+        if suffix == ".csv":
+            with path.open(newline="", encoding="utf-8") as handle:
+                header = {h.strip() for h in next(csv.reader(handle), [])}
+            if set(daily.FIELDS) <= header:
+                return DAILY, "row", ""
+            return None, "", "a CSV without the daily columns"
+        if suffix == ".json":
+            document = _json(path)
+            schema = document.get("schema") if isinstance(document, dict) else None
+            if schema in LISTS:
+                kind, unit = LISTS[schema]
+                return kind, unit, ""
+            if schema == PAYLOAD_SCHEMA:
+                return ADVICE, "file", ""
+            if schema == SCHEMA:
+                return RECEIPT, "", ""
+            generator = document.get("generator") if isinstance(document, dict) else None
+            if isinstance(generator, dict) and generator.get("name") == "bodybaseline.synth":
+                return TRUTH, "entry", ""
+            return None, "", "JSON that is not a bodybaseline file"
+        if suffix == ".jsonl":
+            rows = _jsonl(path)
+            if all(isinstance(r, dict) and {"key", "model", "text"} <= r.keys() for r in rows):
+                return RECORDING, "row", ""
+            return None, "", "JSON lines that are not a model recording"
+        if suffix in (".html", ".htm"):
+            if _meta(path).get("generator") == "bodybaseline":
+                return REPORT, "file", ""
+            return None, "", "HTML that is not a bodybaseline report"
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None, "", "cannot be read"
+    return None, "", "not a kind of file bodybaseline writes"
+
+
+def _theirs(record: Any, person_id: str) -> bool:
+    return isinstance(record, dict) and str(record.get("person_id", "")).strip() == person_id
+
+
+def _list(document: Any, kind: str) -> list[Any]:
+    key = LIST_KEYS[kind]
+    items = document.get(key) if isinstance(document, dict) else None
+    if not isinstance(items, list):
+        raise ValueError(f"no list under {key!r}")
+    return items
+
+
+def count(path: Path, kind: str, person_id: str, keys: set[str]) -> int:
+    """How many of the person's records a file holds: rows, events, entries, or 1 for a file
+    that is only about them."""
+    if kind in (RECEIPT, EMPTY):
+        return 0
+    if kind == DAILY and path.suffix.lower() == ".csv":
+        with path.open(newline="", encoding="utf-8") as handle:
+            return sum(1 for row in csv.DictReader(handle) if _theirs(row, person_id))
+    if kind in (DAILY, CONSENT, FINDINGS, TRUTH):
+        return sum(1 for item in _list(_json(path), kind) if _theirs(item, person_id))
+    if kind == ADVICE:
+        return int(_theirs(_json(path), person_id))
+    if kind == REPORT:
+        return int(_meta(path).get("bodybaseline-person") == person_id)
+    if kind == RECORDING:
+        return sum(1 for row in _jsonl(path) if row["key"] in keys)
+    raise ValueError(f"unknown kind {kind!r}")
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write `text` over `path` in one step, keeping its permissions: a crash leaves the old file
+    or the new one, never half of each."""
+    temporary = path.with_name(f".{path.name}.erasing")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def remove(path: Path, kind: str, person_id: str, keys: set[str]) -> None:
+    if kind in WHOLE_FILE:
+        path.unlink()
+    elif kind == DAILY and path.suffix.lower() == ".csv":
+        raw = path.read_bytes()
+        ending = "\r\n" if b"\r\n" in raw else "\n"
+        reader = csv.reader(io.StringIO(raw.decode("utf-8"), newline=""))
+        header = next(reader)
+        at = [h.strip() for h in header].index("person_id")
+        rows = [r for r in reader if not (len(r) > at and r[at].strip() == person_id)]
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator=ending)
+        writer.writerow(header)
+        writer.writerows(rows)
+        _replace(path, buffer.getvalue())
+    elif kind in (DAILY, CONSENT, FINDINGS, TRUTH):
+        document = _json(path)
+        items = _list(document, kind)
+        items[:] = [item for item in items if not _theirs(item, person_id)]
+        _replace(path, json.dumps(document, indent=1) + "\n")
+    elif kind == RECORDING:
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        kept = [line for line in lines if not (line.strip() and json.loads(line)["key"] in keys)]
+        _replace(path, "".join(kept))
+
+
+def files(paths: Sequence[str | Path]) -> list[Path]:
+    """Every file under the paths given, in order, each once."""
+    found: dict[Path, None] = {}
+    for given in map(Path, paths):
+        if given.is_dir():
+            for root, dirs, names in os.walk(given):
+                dirs.sort()
+                for name in sorted(names):
+                    found.setdefault(Path(root) / name, None)
+        elif given.is_file():
+            found.setdefault(given, None)
+        else:
+            raise FileNotFoundError(f"no such file or folder: {given}")
+    return list(found)
+
+
+def _observations(
+    items: Iterable[Item], person_id: str
+) -> tuple[list[list[daily.Observation]], int]:
+    """The person's own daily rows in each daily file, read without parsing anyone else's, and
+    how many of them could not be read."""
+    per_file: list[list[daily.Observation]] = []
+    unreadable = 0
+    for item in items:
+        if item.kind != DAILY:
+            continue
+        rows: list[daily.Observation] = []
+        per_file.append(rows)
+        try:
+            if item.path.suffix.lower() == ".csv":
+                with item.path.open(newline="", encoding="utf-8") as handle:
+                    records = [
+                        (f"{item.path}:{line}", row)
+                        for line, row in enumerate(csv.DictReader(handle), start=2)
+                    ]
+            else:
+                listed = enumerate(_list(_json(item.path), DAILY))
+                records = [(f"{item.path}: observation {i}", r) for i, r in listed]
+        except (OSError, ValueError, csv.Error):
+            continue  # the count below marks the file as not readable
+        for where, record in records:
+            value = record.get("value") if isinstance(record, dict) else None
+            if not _theirs(record, person_id) or value is None or not str(value).strip():
+                continue
+            try:
+                rows.append(daily.from_record(record, where))
+            except daily.DataError:
+                unreadable += 1
+    return [rows for rows in per_file if rows], unreadable
+
+
+def _prompts(
+    observations: list[daily.Observation], person_id: str, rules: Rules, safety_rules: SafetyRules
+) -> set[str]:
+    """Every prompt this data gives, one for each day on which a model would be asked."""
+    metrics = daily.group(observations)[person_id]
+    analysis = analyse_person(person_id, metrics, rules)
+    days = sorted({day for series in metrics.values() for day in series})
+    return {advise(analysis, rules, safety_rules, None, day).prompt for day in days} - {""}
+
+
+def recording_keys(
+    items: Sequence[Item], person_id: str, rules: Rules, safety_rules: SafetyRules
+) -> tuple[set[str] | None, str]:
+    """The keys of every prompt the person's data could have produced, for each model named in
+    the recordings, and a sentence on how they were rebuilt. None when they could not be
+    rebuilt, because none of the person's daily data was given."""
+    recordings = [i for i in items if i.kind == RECORDING]
+    if not recordings:
+        return set(), ""
+    per_file, unreadable = _observations(items, person_id)
+    if not per_file:
+        return None, (
+            "none of the person's daily data was among the files, so their prompts could not be "
+            "rebuilt and no recording row could be matched"
+        )
+    # A recording may have been made from one file or from all of them together: rebuild both.
+    sources = per_file + ([[o for rows in per_file for o in rows]] if len(per_file) > 1 else [])
+    prompts = set().union(*(_prompts(rows, person_id, rules, safety_rules) for rows in sources))
+    system = system_prompt(safety_rules)
+    models = {row["model"] for item in recordings for row in _jsonl(item.path)}
+    keys = {llm.prompt_key(m, system, p) for m in models for p in prompts}
+    where = (
+        "1 daily file"
+        if len(per_file) == 1
+        else f"{len(per_file)} daily files, each alone and all together"
+    )
+    how = (
+        f"rows matched against {len(prompts)} prompts rebuilt from the person's data in {where}, "
+        f"with rules version {rules.version} and safety rules version {safety_rules.version}"
+    )
+    if unreadable:
+        how += f"; {unreadable} of the person's daily rows could not be read"
+    return keys, how
+
+
+def erase(
+    person_id: str,
+    paths: Sequence[str | Path],
+    rules: Rules,
+    safety_rules: SafetyRules,
+    dry_run: bool = False,
+) -> Erasure:
+    """Remove `person_id` from every bodybaseline file under `paths`, then read each file again.
+    With `dry_run`, only count what would be removed."""
+    items = []
+    for path in files(paths):
+        kind, unit, reason = classify(path)
+        items.append(Item(path, kind, reason, unit, before=_sha256(path)))
+    rebuilt, how = recording_keys(items, person_id, rules, safety_rules)
+    keys = rebuilt or set()
+    for item in items:
+        if item.kind is None:
+            continue
+        try:
+            item.found = count(item.path, item.kind, person_id, keys)
+        except UNREADABLE:
+            item.kind, item.reason = None, f"cannot be read as {item.kind}"
+    erasure = Erasure(person_id, items, how, dry_run)
+    if dry_run:
+        return erasure
+
+    # One file that cannot be changed does not stop the others; the receipt says which.
+    for item in items:
+        if item.kind is not None and item.found:
+            try:
+                remove(item.path, item.kind, person_id, keys)
+            except UNREADABLE as exc:
+                item.error = f"could not be changed ({type(exc).__name__})"
+    for item in items:
+        if item.kind is None:
+            continue
+        if not item.path.exists():
+            item.left, item.after = 0, None
+            continue
+        try:
+            item.after = _sha256(item.path)
+            item.left = count(item.path, item.kind, person_id, keys)
+            if item.kind == RECORDING:
+                item.remaining_rows = len(_jsonl(item.path))
+                if rebuilt is None:
+                    item.left = None  # without the person's data, no row can be told apart
+        except UNREADABLE:
+            item.left = None
+    return erasure
+
+
+def write_receipt(erasure: Erasure, path: str | Path) -> None:
+    text = json.dumps(erasure.as_dict(), indent=1, ensure_ascii=False) + "\n"
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(text, encoding="utf-8")

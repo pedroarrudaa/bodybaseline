@@ -36,6 +36,8 @@ NO_FINDINGS = "no_findings"
 ADVICE = "advice"
 FALLBACK = "fallback"
 
+PAYLOAD_SCHEMA = "bodybaseline.advice/1"
+
 # Notes for a fallback where no model was asked.
 NO_MODEL = "no model was configured"
 NO_CONSENT = "no consent in force for model advice"
@@ -144,6 +146,7 @@ class Advice:
 
     def as_dict(self) -> dict[str, Any]:
         return {
+            "schema": PAYLOAD_SCHEMA,
             "person_id": self.person_id,
             "as_of": self.as_of.isoformat(),
             "kind": self.kind,

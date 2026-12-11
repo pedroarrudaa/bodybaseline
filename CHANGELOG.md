@@ -44,9 +44,16 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - The check is made at the call, not on the date of the advice, so a withdrawal also stops advice about earlier days.
   - The advice JSON names the consent a model call relied on (`consent`: `given_at`, `text_version`), and the report shows it in the model step.
   - `synth` and the demo write `consent.json` with a consent marked synthetic for each person; `advice-eval` uses the same. The replayed advice eval gives the same numbers as before.
+- `bodybaseline erase PERSON PATH... --receipt FILE` removes one person from every file bodybaseline writes (daily data, consent, findings, advice, reports, model recordings, synthetic truth) and leaves everyone else as they were.
+  - Model recording rows, which hold no person id, are matched by rebuilding the person's prompts from their daily data.
+  - Each file is rewritten in one step and keeps its permissions; a file that cannot be changed does not stop the others.
+  - Every file is read again afterwards. The receipt gives, for each file, what was removed and what is left, with a SHA-256 before and after, and no health value.
+  - The erasure is called complete, with exit code 0, only when every file was recognised, changed and found clear. A file it does not recognise, a file it could not change, or a recording that keeps rows with no person id makes it incomplete, with exit code 1.
+  - `--dry-run` shows what would be removed and changes nothing.
 
 ### Changed
 
+- The advice JSON carries `schema: bodybaseline.advice/1` and the findings JSON `schema: bodybaseline.findings/1`, and the report names its person in a `meta` tag, so that each can be recognised.
 - Error messages and the advice note no longer carry health values.
   - A data error names the file, the line or record, the field and what was expected, and never repeats what a cell holds. A duplicate row is named by its line and the line it repeats.
   - A failed model call gives the HTTP status and error type, or the exit code of `claude -p`, but not the text that came back.

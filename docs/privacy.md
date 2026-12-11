@@ -2,7 +2,7 @@
 
 bodybaseline works on health data: one person's daily values from their wearables, and everything derived from them. This page says what each command writes, what leaves the machine, where health values never appear, and what a product that runs bodybaseline on real people still has to do itself.
 
-It covers the first two parts of the Privacy milestone: where the data goes, and consent before a model call. Erasing one person and a retention limit come next (see [ROADMAP.md](../ROADMAP.md)).
+It covers the first three parts of the Privacy milestone: where the data goes, consent before a model call, and erasing one person. A retention limit comes next (see [ROADMAP.md](../ROADMAP.md)).
 
 ## What holds health values
 
@@ -19,6 +19,7 @@ Health values appear in what a command is asked to produce. That is the point of
 | `--record` file | yes | per model call: the model, its answer (which repeats numbers from the findings), tokens, time, and a SHA-256 key of model, system prompt and prompt; no person id and no prompt |
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
+| `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `synth`, `demo`, `eval`, `advice-eval` | synthetic only | `eval` and `advice-eval` need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
 
 ## Where they never appear
@@ -73,6 +74,42 @@ The file `--consent` reads:
 
 From code, pass the person's events as `consent.Event` objects: `advice.advise(..., consent=events)`. Without any, no model is asked.
 
+## Erasing one person
+
+`bodybaseline erase PERSON PATH... --receipt FILE` removes one person from the files and folders given.
+
+- **What it recognises.** Every kind of file bodybaseline writes:
+  - daily data (CSV or JSON);
+  - consent events;
+  - `findings --json`;
+  - the advice JSON;
+  - the report;
+  - model recordings;
+  - the truth file of synthetic people.
+
+  It also recognises a receipt of an earlier erasure, which it keeps. It knows each one by its columns, its `schema` field, or the `generator` tag of the report.
+- **Only that person.** It removes the person's rows, events or entries and leaves everyone else's as they were. The CSV lines of other people stay the same, byte for byte. The advice JSON and the report are about one person, so a file of theirs is deleted.
+- **Nothing passed over in silence.** A file it does not recognise, such as a note or a copy in another format, is listed as not checked and left alone.
+- **Everything read before anything changes.** A model recording holds no person id, so its rows are matched by rebuilding the person's prompts from their daily data: from each daily file alone, and from all of them together. Then every change is made. Each file is rewritten in one step, keeping its permissions, so a crash leaves the old file or the new one, never half of each. A file that cannot be changed does not stop the others.
+- **Read again.** After the changes, every file is read again to count what is left of the person.
+- **The receipt** names the person and the moment, and gives for each file its kind, what was found and removed, what was left, and a SHA-256 of the file before and after. It holds no health value. It is the one record of the person that the erasure leaves on purpose, so that it can be shown later what was done. How long to keep it is the product's decision.
+- **Complete, or not.** The receipt says `complete: true`, and the command exits with 0, only when every file was recognised, changed where needed and read again without the person. It says no, and exits with 1, when:
+  - a file was not checked;
+  - a file could not be changed;
+  - a recording keeps rows that could still be the person's.
+
+  Recording rows hold no person id. Rows made with other rules, or another version of the prompt, cannot be told apart from someone else's. To be sure, delete the recording. With real people, do not record at all.
+- **`--dry-run`** counts what would be removed and changes nothing.
+
+What it cannot reach:
+
+- backups;
+- copies of these files anywhere else;
+- the product's own database and logs;
+- what was already sent to a model provider, which falls under the provider's terms.
+
+Deleting a file also does not wipe the disk blocks it used; encryption at rest is what keeps those unreadable.
+
 ## Logs from the libraries bodybaseline calls
 
 These were checked with `anthropic` 2.20.0 on 2026-12-11:
@@ -95,6 +132,7 @@ Error trackers that record the local variables of each stack frame would record 
 bodybaseline reads and writes files and keeps nothing else. A product that runs it on real people owns:
 
 - **Storage.** Encrypt every output in the first table at rest, limit who can read it, and treat backups the same way.
+- **Erasure everywhere else.** Backups, copies, the product's own stores and logs, and a request to the model provider where its terms allow one. Keep the receipts.
 - **Asking for consent.** The wording, the versions of that text, and where the events are kept. bodybaseline checks the events; it does not ask the person.
 - **The model provider.** Before real data goes to `--backend api`, have an agreement with the provider that covers health data, and check how long the provider keeps requests. `--backend claude-cli` runs on a personal Claude subscription and is meant for development on synthetic data.
 - **The advice payload.** The JSON from `advise --json` is health data. Log its `kind` and `note`, not the payload.

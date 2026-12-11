@@ -817,6 +817,8 @@ def render(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="bodybaseline">
+<meta name="bodybaseline-person" content="{_e(advice.person_id)}">
 <title>{_e(title)}: bodybaseline</title>
 <style>{STYLE}</style>
 </head>
