@@ -24,9 +24,18 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - `--as-of` gives the advice for a past date from the data up to that date.
   - `--backend`, `--model`, `--record` and `--replay` choose the model or a recording.
   - A recorded demo answer is in `recordings/`.
+- Advice eval (`bodybaseline advice-eval`), with no model:
+  - The advice path of every person and day: escalation, no recent finding, or a model call.
+  - Escalation of red-flag scenarios, and escalations outside them.
+  - Prompts a product would send per person-month when it reuses answers for unchanged findings.
+- Advice eval with a model or a recording:
+  - A seeded sample of those prompts goes through the same checks as `advise`.
+  - Measured: valid citations, removed sentences by reason, answers with forbidden content, forbidden content in shown text, tokens and cost at list price.
 
 ### Changed
 
 - A red flag now counts while it is present in the lookback window, however long ago it was confirmed. Before, a red flag confirmed more than 14 days earlier stopped escalating even when it was still present.
+- The advice prompt no longer contains the date, and it says whether each finding is ongoing or has ended. The prompt now stays the same while the findings do not change, so an answer can be reused.
+- In the number check, an ISO date counts as one token. Before, a date such as 2026-04-09 made a loose "9" look supported.
 - `claude -p` runs on `claude-opus-5` by default, since the CLI does not accept the 5.5 id. A replay with no model given uses the only model in the recording.
 - Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.

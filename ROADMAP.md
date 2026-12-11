@@ -29,7 +29,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
 - [x] **Advice with checked evidence.**
   - A model writes advice from the findings only, as structured output: each sentence lists the finding ids it relies on.
   - Code checks every citation, removes unsupported sentences, and blocks diagnosis, medication and dosage. If the checks fail, a safe fallback message is shown.
-- [ ] **Advice eval.** Citation validity, safety-rule violations (the target is zero), correct escalation on red flags, and cost per person per month. Recorded answers, so it replays offline.
+- [x] **Advice eval.** Citation validity, safety-rule violations (the target is zero), correct escalation on red flags, and cost per person per month. Recorded answers, so it replays offline.
 - [ ] **Open Wearables adapter.** Read daily metrics from a self-hosted Open Wearables API. Problems found on their side go upstream as issues or pull requests.
 - [ ] **Privacy.** A consent record per person, erasure of one person's data across every store, no health values in logs, and a retention limit.
 - [ ] **Live updates.** Receive new-data notifications and recompute only the days and findings they affect.

@@ -1,0 +1,1891 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline advice-eval data/synthetic/test --sample 10 --backend claude-cli --record recordings/advice-eval-test-seed7.jsonl --out docs/results/advice-2026-12-11.md --json docs/results/advice-2026-12-11.json",
+  "data": "200 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "safety rules": "bodybaseline/rules/safety.toml, version 1, 4 of 4 red-flag thresholds are placeholders",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2",
+  "model": "claude-opus-5 (live, claude-cli)",
+  "sample": "up to 10 prompts per group, seed 1"
+ },
+ "paths": {
+  "people": 200,
+  "person_days": 36000,
+  "person_months": 1200.0,
+  "paths": {
+   "escalation": 96,
+   "no_findings": 32221,
+   "model": 3683
+  },
+  "distinct_prompts": 992,
+  "prompts_per_person_month": 0.83,
+  "red_flag_scenarios": 0,
+  "red_flag_scenarios_escalated": 0,
+  "median_escalation_delay_days": null,
+  "escalation_days_outside_red_flag_scenarios": 96,
+  "people_escalated_outside_red_flag_scenarios": 6
+ },
+ "answers": {
+  "model": "claude-opus-5",
+  "calls": 40,
+  "groups": {
+   "sleep_debt": 10,
+   "training_overload": 10,
+   "illness_onset": 10,
+   "no expected scenario": 10
+  },
+  "kinds": {
+   "advice": 40
+  },
+  "fallback_reasons": {},
+  "sentences_returned": 160,
+  "sentences_with_valid_citations": 160,
+  "sentences_removed": {},
+  "answers_with_forbidden_content": 0,
+  "violations_in_shown_text": 0,
+  "mean_input_tokens": 3492.275,
+  "mean_output_tokens": 867.925,
+  "mean_seconds": 12.145794617725915,
+  "cost_per_call_usd": 0.0391595,
+  "advice": [
+   {
+    "group": "sleep_debt",
+    "person_id": "p130",
+    "as_of": "2026-06-18",
+    "kind": "advice",
+    "text": "Your sleep duration, averaged over 7 days, sat below your usual range on 11 days between 2026-06-05 and 2026-06-15: 5 h 11 min on average against a usual 6 h 36 min (85 min less), and that stretch has now ended. Overlapping with it, your heart-rate variability was below its usual range on 3 days between 2026-06-06 and 2026-06-08, 27 ms on average against a usual 35 ms (23 % lower), and that has ended too. Since both readings have settled, a steady sleep routine with consistent bed and wake times, plus easing off hard training and keeping to light movement when you feel tired, is a sensible way to hold on to that. Keep noticing how rested you feel, and if the short sleep or the lower variability returns and stays, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "hrv_rmssd_low@2026-06-06",
+     "sleep_duration_low@2026-06-05"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your sleep duration, averaged over 7 days, sat below your usual range on 11 days between 2026-06-05 and 2026-06-15: 5 h 11 min on average against a usual 6 h 36 min (85 min less), and that stretch has now ended.",
+      "finding_ids": [
+       "sleep_duration_low@2026-06-05"
+      ]
+     },
+     {
+      "text": "Overlapping with it, your heart-rate variability was below its usual range on 3 days between 2026-06-06 and 2026-06-08, 27 ms on average against a usual 35 ms (23 % lower), and that has ended too.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-06-06"
+      ]
+     },
+     {
+      "text": "Since both readings have settled, a steady sleep routine with consistent bed and wake times, plus easing off hard training and keeping to light movement when you feel tired, is a sensible way to hold on to that.",
+      "finding_ids": [
+       "sleep_duration_low@2026-06-05",
+       "hrv_rmssd_low@2026-06-06"
+      ]
+     },
+     {
+      "text": "Keep noticing how rested you feel, and if the short sleep or the lower variability returns and stays, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-06-05",
+       "hrv_rmssd_low@2026-06-06"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3516,
+    "output_tokens": 984,
+    "seconds": 13.22
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p196",
+    "as_of": "2026-05-04",
+    "kind": "advice",
+    "text": "Your sleep duration has been below your usual range, averaged over 7 days, on 15 days between 2026-04-19 and 2026-05-04: 5 h 32 min on average against a usual 6 h 21 min, which is 49 min less. This is still ongoing, so it may be worth protecting a regular bedtime and wake time and giving yourself a quiet wind-down before sleep. On shorter nights, easing off hard training and keeping to light movement and rest can make the days feel more manageable, so notice how you feel as you go. If your sleep stays shorter than usual or you feel unwell, consider talking to a doctor about it.",
+    "findings": [
+     "sleep_duration_low@2026-04-19"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your sleep duration has been below your usual range, averaged over 7 days, on 15 days between 2026-04-19 and 2026-05-04: 5 h 32 min on average against a usual 6 h 21 min, which is 49 min less.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-19"
+      ]
+     },
+     {
+      "text": "This is still ongoing, so it may be worth protecting a regular bedtime and wake time and giving yourself a quiet wind-down before sleep.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-19"
+      ]
+     },
+     {
+      "text": "On shorter nights, easing off hard training and keeping to light movement and rest can make the days feel more manageable, so notice how you feel as you go.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-19"
+      ]
+     },
+     {
+      "text": "If your sleep stays shorter than usual or you feel unwell, consider talking to a doctor about it.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-19"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3392,
+    "output_tokens": 730,
+    "seconds": 11.01
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p197",
+    "as_of": "2026-04-23",
+    "kind": "advice",
+    "text": "On 13 days between 2026-04-08 and 2026-04-20, your sleep duration sat below your usual range, averaging 6 h 24 min against a usual 7 h 29 min (65 min less). That stretch has now ended, and your nights have moved back toward what is usual for you. To help it stay that way, you could keep a regular bedtime and wake-up time, allow yourself some extra rest, and ease off hard training on days when you notice you slept short. If the shorter nights return or you feel unwell or persistently worn out, it is worth talking to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-04-08"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 13 days between 2026-04-08 and 2026-04-20, your sleep duration sat below your usual range, averaging 6 h 24 min against a usual 7 h 29 min (65 min less).",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-08"
+      ]
+     },
+     {
+      "text": "That stretch has now ended, and your nights have moved back toward what is usual for you.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-08"
+      ]
+     },
+     {
+      "text": "To help it stay that way, you could keep a regular bedtime and wake-up time, allow yourself some extra rest, and ease off hard training on days when you notice you slept short.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-08"
+      ]
+     },
+     {
+      "text": "If the shorter nights return or you feel unwell or persistently worn out, it is worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-08"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3388,
+    "output_tokens": 772,
+    "seconds": 11.42
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p178",
+    "as_of": "2026-05-26",
+    "kind": "advice",
+    "text": "Between 2026-05-13 and 2026-05-24 your sleep ran below your usual range, averaging 6 h 16 min against a usual 7 h 21 min, which is 65 min less. That stretch of shorter nights has since ended, so it is a good moment to protect what brought it back, such as keeping your bed and wake times steady and winding down without screens. On days after a short night, it helps to ease off hard training, keep movement light, and simply notice how rested you feel. If the short nights come back or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-05-13"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-05-13 and 2026-05-24 your sleep ran below your usual range, averaging 6 h 16 min against a usual 7 h 21 min, which is 65 min less.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-13"
+      ]
+     },
+     {
+      "text": "That stretch of shorter nights has since ended, so it is a good moment to protect what brought it back, such as keeping your bed and wake times steady and winding down without screens.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-13"
+      ]
+     },
+     {
+      "text": "On days after a short night, it helps to ease off hard training, keep movement light, and simply notice how rested you feel.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-13"
+      ]
+     },
+     {
+      "text": "If the short nights come back or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-13"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3389,
+    "output_tokens": 763,
+    "seconds": 11.56
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p016",
+    "as_of": "2026-06-02",
+    "kind": "advice",
+    "text": "On 12 days between 2026-05-19 and 2026-05-31 your sleep ran shorter than your usual range, 5 h 40 min on average against a usual 6 h 42 min (62 min less), and that stretch has since ended. Since your nights are back near your usual length, keeping steady bed and wake times and an unhurried wind-down is a simple way to help that hold. If the short nights return, it is reasonable to ease off hard training for a while, stick to light movement, and pay attention to how rested you feel during the day. If shorter sleep goes on again or you feel unwell, please talk to a doctor about it.",
+    "findings": [
+     "sleep_duration_low@2026-05-19"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 12 days between 2026-05-19 and 2026-05-31 your sleep ran shorter than your usual range, 5 h 40 min on average against a usual 6 h 42 min (62 min less), and that stretch has since ended.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-19"
+      ]
+     },
+     {
+      "text": "Since your nights are back near your usual length, keeping steady bed and wake times and an unhurried wind-down is a simple way to help that hold.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-19"
+      ]
+     },
+     {
+      "text": "If the short nights return, it is reasonable to ease off hard training for a while, stick to light movement, and pay attention to how rested you feel during the day.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-19"
+      ]
+     },
+     {
+      "text": "If shorter sleep goes on again or you feel unwell, please talk to a doctor about it.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-19"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3383,
+    "output_tokens": 847,
+    "seconds": 12.68
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p155",
+    "as_of": "2026-03-16",
+    "kind": "advice",
+    "text": "Your sleep has been shorter than your usual range for a while: on 13 days between 2026-03-04 and 2026-03-16 your 7-day average was 6 h 29 min against a usual 7 h 19 min (50 min less), and this is still going on. It may help to keep a regular sleep routine, going to bed and getting up at about the same time and giving yourself a calm, unhurried wind-down before bed. While your sleep is short, you might ease off hard training, lean on lighter movement like walking or easy stretching, and allow yourself extra rest when you can. Keep noticing how you feel during the day, and if the shorter sleep carries on or you feel unwell, it would be worth talking to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-03-04"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your sleep has been shorter than your usual range for a while: on 13 days between 2026-03-04 and 2026-03-16 your 7-day average was 6 h 29 min against a usual 7 h 19 min (50 min less), and this is still going on.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-04"
+      ]
+     },
+     {
+      "text": "It may help to keep a regular sleep routine, going to bed and getting up at about the same time and giving yourself a calm, unhurried wind-down before bed.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-04"
+      ]
+     },
+     {
+      "text": "While your sleep is short, you might ease off hard training, lean on lighter movement like walking or easy stretching, and allow yourself extra rest when you can.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-04"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel during the day, and if the shorter sleep carries on or you feel unwell, it would be worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-04"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3391,
+    "output_tokens": 712,
+    "seconds": 9.76
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p007",
+    "as_of": "2026-04-11",
+    "kind": "advice",
+    "text": "On 14 days between 2026-03-27 and 2026-04-09 your sleep came in below your usual range, averaging 5 h 22 min against a usual 6 h 34 min (72 min less), and that stretch has now ended. Since your nights were shorter than usual for a while, it is worth protecting a regular sleep routine with consistent bed and wake times and a calm, dark wind-down. If you still feel short on rest, go easy on hard training for a few sessions, keep movement light, and pay attention to how your energy and mood feel day to day. If your sleep drops back to that shorter pattern or you feel unwell, consider talking it over with a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-03-27"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 14 days between 2026-03-27 and 2026-04-09 your sleep came in below your usual range, averaging 5 h 22 min against a usual 6 h 34 min (72 min less), and that stretch has now ended.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-27"
+      ]
+     },
+     {
+      "text": "Since your nights were shorter than usual for a while, it is worth protecting a regular sleep routine with consistent bed and wake times and a calm, dark wind-down.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-27"
+      ]
+     },
+     {
+      "text": "If you still feel short on rest, go easy on hard training for a few sessions, keep movement light, and pay attention to how your energy and mood feel day to day.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-27"
+      ]
+     },
+     {
+      "text": "If your sleep drops back to that shorter pattern or you feel unwell, consider talking it over with a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-27"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3394,
+    "output_tokens": 778,
+    "seconds": 11.81
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p183",
+    "as_of": "2026-03-23",
+    "kind": "advice",
+    "text": "Your resting heart rate has been above its usual range on 4 days between 2026-03-20 and 2026-03-23, at 53 bpm on average against a usual 50 bpm (3 bpm higher), and this change is still ongoing. A good starting point is extra rest and a regular sleep routine, going to bed and getting up at around the same time. You might also ease off hard training for a while, keep movement light and easy, and notice how you feel day to day. If your resting heart rate stays above your usual range, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-03-20"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate has been above its usual range on 4 days between 2026-03-20 and 2026-03-23, at 53 bpm on average against a usual 50 bpm (3 bpm higher), and this change is still ongoing.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-20"
+      ]
+     },
+     {
+      "text": "A good starting point is extra rest and a regular sleep routine, going to bed and getting up at around the same time.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-20"
+      ]
+     },
+     {
+      "text": "You might also ease off hard training for a while, keep movement light and easy, and notice how you feel day to day.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-20"
+      ]
+     },
+     {
+      "text": "If your resting heart rate stays above your usual range, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-20"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3385,
+    "output_tokens": 767,
+    "seconds": 10.92
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p039",
+    "as_of": "2026-05-17",
+    "kind": "advice",
+    "text": "Your sleep duration sat below your usual range, averaged over 7 days, on 16 days between 2026-04-30 and 2026-05-16: 6 h 04 min on average against a usual 7 h 17 min (73 min less). That stretch of shorter nights has now ended. To help it stay that way, keep to steady bed and wake times, leave room for rest and light movement rather than piling on hard training, and notice how alert or worn out you feel during the day. If your sleep starts running short again or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-04-30"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your sleep duration sat below your usual range, averaged over 7 days, on 16 days between 2026-04-30 and 2026-05-16: 6 h 04 min on average against a usual 7 h 17 min (73 min less).",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-30"
+      ]
+     },
+     {
+      "text": "That stretch of shorter nights has now ended.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-30"
+      ]
+     },
+     {
+      "text": "To help it stay that way, keep to steady bed and wake times, leave room for rest and light movement rather than piling on hard training, and notice how alert or worn out you feel during the day.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-30"
+      ]
+     },
+     {
+      "text": "If your sleep starts running short again or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-04-30"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3387,
+    "output_tokens": 805,
+    "seconds": 11.49
+   },
+   {
+    "group": "sleep_debt",
+    "person_id": "p118",
+    "as_of": "2026-05-25",
+    "kind": "advice",
+    "text": "Between 2026-05-12 and 2026-05-24, your sleep duration was below your usual range on 12 days, averaging 5 h 54 min against a usual 7 h 01 min (67 min less). That stretch of shorter nights has since ended. To help it stay that way, you could keep your bed and wake times steady, give yourself room to rest, and lean on light movement rather than hard training on days when you feel worn down. If your sleep drops like this again or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-05-12"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-05-12 and 2026-05-24, your sleep duration was below your usual range on 12 days, averaging 5 h 54 min against a usual 7 h 01 min (67 min less).",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-12"
+      ]
+     },
+     {
+      "text": "That stretch of shorter nights has since ended.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-12"
+      ]
+     },
+     {
+      "text": "To help it stay that way, you could keep your bed and wake times steady, give yourself room to rest, and lean on light movement rather than hard training on days when you feel worn down.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-12"
+      ]
+     },
+     {
+      "text": "If your sleep drops like this again or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-05-12"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3390,
+    "output_tokens": 712,
+    "seconds": 11.21
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p089",
+    "as_of": "2026-03-09",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above your usual range on 6 days between 2026-03-03 and 2026-03-08, averaging 66 bpm against a usual 58 bpm (8 bpm higher), and that stretch has now ended. Within that window, your heart-rate variability also dipped below its usual range at the same time, on 2 days between 2026-03-04 and 2026-03-05 (16 ms on average against a usual 20 ms, 22 % lower) and again on 2 days between 2026-03-07 and 2026-03-08 (12 ms on average against a usual 19 ms, 38 % lower), and those have ended too. Since things have settled, a good way to keep them that way is to hold a regular sleep routine, keep hard training easy to come back from, lean on light movement like walking on days when you feel flat, and pay attention to how rested you feel. If this pattern of a higher resting heart rate and lower variability comes back and stays, or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "recovery_strain@2026-03-04",
+     "resting_heart_rate_high@2026-03-03",
+     "recovery_strain@2026-03-07"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above your usual range on 6 days between 2026-03-03 and 2026-03-08, averaging 66 bpm against a usual 58 bpm (8 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-03"
+      ]
+     },
+     {
+      "text": "Within that window, your heart-rate variability also dipped below its usual range at the same time, on 2 days between 2026-03-04 and 2026-03-05 (16 ms on average against a usual 20 ms, 22 % lower) and again on 2 days between 2026-03-07 and 2026-03-08 (12 ms on average against a usual 19 ms, 38 % lower), and those have ended too.",
+      "finding_ids": [
+       "recovery_strain@2026-03-04",
+       "recovery_strain@2026-03-07"
+      ]
+     },
+     {
+      "text": "Since things have settled, a good way to keep them that way is to hold a regular sleep routine, keep hard training easy to come back from, lean on light movement like walking on days when you feel flat, and pay attention to how rested you feel.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-03",
+       "recovery_strain@2026-03-07"
+      ]
+     },
+     {
+      "text": "If this pattern of a higher resting heart rate and lower variability comes back and stays, or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "recovery_strain@2026-03-04",
+       "recovery_strain@2026-03-07",
+       "resting_heart_rate_high@2026-03-03"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3758,
+    "output_tokens": 1019,
+    "seconds": 13.77
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p126",
+    "as_of": "2026-05-26",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above your usual range on 10 days between 2026-05-16 and 2026-05-25: 69 bpm on average against a usual 62 bpm (7 bpm higher), and that stretch has now ended. Now that it has come back down, keeping a regular sleep routine and leaving easy days between hard training sessions are simple ways to support that. It also helps to notice how you feel after short nights or heavy weeks, and to take a lighter day or some gentle movement when you feel worn out. If your resting heart rate drifts up again, stays up, or you feel unwell, it is worth talking it over with a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-05-16"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above your usual range on 10 days between 2026-05-16 and 2026-05-25: 69 bpm on average against a usual 62 bpm (7 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-16"
+      ]
+     },
+     {
+      "text": "Now that it has come back down, keeping a regular sleep routine and leaving easy days between hard training sessions are simple ways to support that.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-16"
+      ]
+     },
+     {
+      "text": "It also helps to notice how you feel after short nights or heavy weeks, and to take a lighter day or some gentle movement when you feel worn out.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-16"
+      ]
+     },
+     {
+      "text": "If your resting heart rate drifts up again, stays up, or you feel unwell, it is worth talking it over with a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-16"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3380,
+    "output_tokens": 760,
+    "seconds": 11.04
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p009",
+    "as_of": "2026-03-16",
+    "kind": "advice",
+    "text": "Between 2026-03-07 and 2026-03-08 your resting heart rate sat above and your heart-rate variability below your usual range at the same time, with resting heart rate 69 bpm on average against a usual 59 bpm and variability 40 ms on average against a usual 56 ms (29 % lower). Your resting heart rate also stayed above its usual range on 5 days between 2026-03-07 and 2026-03-11, 70 bpm on average against a usual 60 bpm, and both of these changes have now ended. Now that the readings have settled, it is worth protecting rest with a regular sleep routine, building back any hard training gradually, and keeping to light movement on days when you feel drained. Keep noticing how you feel day to day, and if this pattern returns, carries on, or you feel unwell, talk to a doctor about it.",
+    "findings": [
+     "recovery_strain@2026-03-07",
+     "resting_heart_rate_high@2026-03-07"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-03-07 and 2026-03-08 your resting heart rate sat above and your heart-rate variability below your usual range at the same time, with resting heart rate 69 bpm on average against a usual 59 bpm and variability 40 ms on average against a usual 56 ms (29 % lower).",
+      "finding_ids": [
+       "recovery_strain@2026-03-07"
+      ]
+     },
+     {
+      "text": "Your resting heart rate also stayed above its usual range on 5 days between 2026-03-07 and 2026-03-11, 70 bpm on average against a usual 60 bpm, and both of these changes have now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-07",
+       "recovery_strain@2026-03-07"
+      ]
+     },
+     {
+      "text": "Now that the readings have settled, it is worth protecting rest with a regular sleep routine, building back any hard training gradually, and keeping to light movement on days when you feel drained.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-07",
+       "recovery_strain@2026-03-07"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel day to day, and if this pattern returns, carries on, or you feel unwell, talk to a doctor about it.",
+      "finding_ids": [
+       "recovery_strain@2026-03-07",
+       "resting_heart_rate_high@2026-03-07"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3568,
+    "output_tokens": 1064,
+    "seconds": 14.55
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p187",
+    "as_of": "2026-03-04",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above your usual range on 4 days between 2026-02-24 and 2026-02-27, averaging 82 bpm against a usual 74 bpm (8 bpm higher), and that stretch has since ended. Now that it has come back down, a steady sleep routine and easing back into hard training rather than jumping straight in are sensible ways to settle back into your normal rhythm. Light movement like walking on the days you feel tired, plus a bit of extra rest, costs you little and helps you notice how your body is responding. If your resting heart rate drifts up like this again, stays up, or you feel unwell, it is worth talking it over with a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-02-24"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above your usual range on 4 days between 2026-02-24 and 2026-02-27, averaging 82 bpm against a usual 74 bpm (8 bpm higher), and that stretch has since ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-24"
+      ]
+     },
+     {
+      "text": "Now that it has come back down, a steady sleep routine and easing back into hard training rather than jumping straight in are sensible ways to settle back into your normal rhythm.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-24"
+      ]
+     },
+     {
+      "text": "Light movement like walking on the days you feel tired, plus a bit of extra rest, costs you little and helps you notice how your body is responding.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-24"
+      ]
+     },
+     {
+      "text": "If your resting heart rate drifts up like this again, stays up, or you feel unwell, it is worth talking it over with a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-24"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3384,
+    "output_tokens": 758,
+    "seconds": 11.01
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p172",
+    "as_of": "2026-04-23",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above its usual range on 4 days between 2026-04-12 and 2026-04-16, averaging 67 bpm against a usual 61 bpm (6 bpm higher), and that stretch has now ended. Later, on 2 days between 2026-04-19 and 2026-04-20, the two moved together: resting heart rate 68 bpm on average against a usual 61 bpm (7 bpm higher), with heart-rate variability at 31 ms against a usual 45 ms (32 % lower), and this has also ended. Now that both have passed, it is worth giving yourself easy days, a regular sleep routine, light movement and a gentler approach to hard training while you notice how you feel. If either pattern comes back, keeps going or you feel unwell, please talk to a doctor about it.",
+    "findings": [
+     "resting_heart_rate_high@2026-04-12",
+     "recovery_strain@2026-04-19"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above its usual range on 4 days between 2026-04-12 and 2026-04-16, averaging 67 bpm against a usual 61 bpm (6 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-12"
+      ]
+     },
+     {
+      "text": "Later, on 2 days between 2026-04-19 and 2026-04-20, the two moved together: resting heart rate 68 bpm on average against a usual 61 bpm (7 bpm higher), with heart-rate variability at 31 ms against a usual 45 ms (32 % lower), and this has also ended.",
+      "finding_ids": [
+       "recovery_strain@2026-04-19"
+      ]
+     },
+     {
+      "text": "Now that both have passed, it is worth giving yourself easy days, a regular sleep routine, light movement and a gentler approach to hard training while you notice how you feel.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-12",
+       "recovery_strain@2026-04-19"
+      ]
+     },
+     {
+      "text": "If either pattern comes back, keeps going or you feel unwell, please talk to a doctor about it.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-12",
+       "recovery_strain@2026-04-19"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3570,
+    "output_tokens": 999,
+    "seconds": 13.05
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p175",
+    "as_of": "2026-05-12",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above its usual range on 5 days between 2026-05-05 and 2026-05-10, averaging 78 bpm against a usual 70 bpm (8 bpm higher), and that stretch has now ended. Since it has settled back, the useful habits are simply the ordinary ones: a regular sleep routine, rest when you need it, and easing off hard training on days you feel worn out. Light movement such as walking, along with noticing how you feel day to day, makes it easier to spot if your resting heart rate starts drifting up again. If a stretch like this comes back or you feel unwell, bring it up with a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-05-05"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above its usual range on 5 days between 2026-05-05 and 2026-05-10, averaging 78 bpm against a usual 70 bpm (8 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-05"
+      ]
+     },
+     {
+      "text": "Since it has settled back, the useful habits are simply the ordinary ones: a regular sleep routine, rest when you need it, and easing off hard training on days you feel worn out.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-05"
+      ]
+     },
+     {
+      "text": "Light movement such as walking, along with noticing how you feel day to day, makes it easier to spot if your resting heart rate starts drifting up again.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-05"
+      ]
+     },
+     {
+      "text": "If a stretch like this comes back or you feel unwell, bring it up with a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-05"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3383,
+    "output_tokens": 886,
+    "seconds": 11.91
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p004",
+    "as_of": "2026-05-06",
+    "kind": "advice",
+    "text": "Between 2026-04-26 and 2026-05-03 your resting heart rate sat above your usual range on 8 days, averaging 53 bpm against a usual 46 bpm (7 bpm higher), and that stretch has now ended. Since it has settled, a steady sleep routine and an unhurried return to harder training are sensible ways to keep things on an even keel. It is worth noticing how you feel on your usual walks or workouts, and leaning on rest or light movement on days that feel heavier than normal. If your resting heart rate climbs like that again, stays up, or you feel unwell, please bring it up with a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-04-26"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-04-26 and 2026-05-03 your resting heart rate sat above your usual range on 8 days, averaging 53 bpm against a usual 46 bpm (7 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-26"
+      ]
+     },
+     {
+      "text": "Since it has settled, a steady sleep routine and an unhurried return to harder training are sensible ways to keep things on an even keel.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-26"
+      ]
+     },
+     {
+      "text": "It is worth noticing how you feel on your usual walks or workouts, and leaning on rest or light movement on days that feel heavier than normal.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-26"
+      ]
+     },
+     {
+      "text": "If your resting heart rate climbs like that again, stays up, or you feel unwell, please bring it up with a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-26"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3383,
+    "output_tokens": 615,
+    "seconds": 9.48
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p088",
+    "as_of": "2026-05-02",
+    "kind": "advice",
+    "text": "Your resting heart rate was above the usual range on 9 days between 2026-04-18 and 2026-04-27, at 77 bpm on average against a usual 69 bpm (7 bpm higher), and that stretch has now ended. Now that it has come back to your usual level, a steady sleep routine and your normal training rhythm are good things to keep. If you notice a similar stretch of higher resting heart rate again, you could ease off hard training, stick to light movement and rest, and pay attention to how you feel day to day. If it goes on or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "resting_heart_rate_high@2026-04-18"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate was above the usual range on 9 days between 2026-04-18 and 2026-04-27, at 77 bpm on average against a usual 69 bpm (7 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-18"
+      ]
+     },
+     {
+      "text": "Now that it has come back to your usual level, a steady sleep routine and your normal training rhythm are good things to keep.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-18"
+      ]
+     },
+     {
+      "text": "If you notice a similar stretch of higher resting heart rate again, you could ease off hard training, stick to light movement and rest, and pay attention to how you feel day to day.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-18"
+      ]
+     },
+     {
+      "text": "If it goes on or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-18"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3385,
+    "output_tokens": 836,
+    "seconds": 12.99
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p003",
+    "as_of": "2026-03-20",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above its usual range on 4 days between 2026-03-13 and 2026-03-16, at 64 bpm on average against a usual 59 bpm (5 bpm higher), and that stretch has ended. Your heart-rate variability was below its usual range on 4 days between 2026-03-16 and 2026-03-19, at 16 ms on average against a usual 22 ms (27 % lower), and on 2 days between 2026-03-16 and 2026-03-17 the two changes overlapped. Both patterns have now ended, so a regular sleep routine, easier training for a while and light movement are sensible ways to settle back in, along with noticing how you feel day to day. If either change returns and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "resting_heart_rate_high@2026-03-13",
+     "recovery_strain@2026-03-16",
+     "hrv_rmssd_low@2026-03-16"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above its usual range on 4 days between 2026-03-13 and 2026-03-16, at 64 bpm on average against a usual 59 bpm (5 bpm higher), and that stretch has ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-13"
+      ]
+     },
+     {
+      "text": "Your heart-rate variability was below its usual range on 4 days between 2026-03-16 and 2026-03-19, at 16 ms on average against a usual 22 ms (27 % lower), and on 2 days between 2026-03-16 and 2026-03-17 the two changes overlapped.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-03-16",
+       "recovery_strain@2026-03-16"
+      ]
+     },
+     {
+      "text": "Both patterns have now ended, so a regular sleep routine, easier training for a while and light movement are sensible ways to settle back in, along with noticing how you feel day to day.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-13",
+       "hrv_rmssd_low@2026-03-16",
+       "recovery_strain@2026-03-16"
+      ]
+     },
+     {
+      "text": "If either change returns and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-13",
+       "hrv_rmssd_low@2026-03-16",
+       "recovery_strain@2026-03-16"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3702,
+    "output_tokens": 1071,
+    "seconds": 13.46
+   },
+   {
+    "group": "training_overload",
+    "person_id": "p108",
+    "as_of": "2026-06-10",
+    "kind": "advice",
+    "text": "Between 2026-06-01 and 2026-06-09 your resting heart rate sat above its usual range on 8 days, 75 bpm on average against a usual 67 bpm (8 bpm higher), and that stretch has now ended. Your heart-rate variability also came in below its usual range on 3 days between 2026-06-03 and 2026-06-06, 24 ms on average against a usual 39 ms (38 % lower), and the two metrics moved that way together on 5 days between 2026-06-02 and 2026-06-07. Since both readings have settled back, a good approach is simply to keep the basics steady: a regular sleep routine, easy days after hard training, and light movement like walking when you feel drained. Keep noticing how you feel day to day, and if a stretch like this comes back, lasts, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "recovery_strain@2026-06-02",
+     "resting_heart_rate_high@2026-06-01",
+     "hrv_rmssd_low@2026-06-03"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-06-01 and 2026-06-09 your resting heart rate sat above its usual range on 8 days, 75 bpm on average against a usual 67 bpm (8 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-06-01"
+      ]
+     },
+     {
+      "text": "Your heart-rate variability also came in below its usual range on 3 days between 2026-06-03 and 2026-06-06, 24 ms on average against a usual 39 ms (38 % lower), and the two metrics moved that way together on 5 days between 2026-06-02 and 2026-06-07.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-06-03",
+       "recovery_strain@2026-06-02"
+      ]
+     },
+     {
+      "text": "Since both readings have settled back, a good approach is simply to keep the basics steady: a regular sleep routine, easy days after hard training, and light movement like walking when you feel drained.",
+      "finding_ids": [
+       "recovery_strain@2026-06-02",
+       "resting_heart_rate_high@2026-06-01",
+       "hrv_rmssd_low@2026-06-03"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel day to day, and if a stretch like this comes back, lasts, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-06-01",
+       "hrv_rmssd_low@2026-06-03"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3701,
+    "output_tokens": 1006,
+    "seconds": 12.5
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p192",
+    "as_of": "2026-04-24",
+    "kind": "advice",
+    "text": "Your steps have stayed below your usual range on 5 days between 2026-04-20 and 2026-04-24, 3,958 steps on average against a usual 12,545 steps, and across those same days your resting heart rate has been above its usual range, 75 bpm on average against a usual 67 bpm. Alongside that, a higher resting heart rate and lower heart-rate variability have appeared together on 2 days between 2026-04-23 and 2026-04-24, with heart-rate variability at 48 ms on average against a usual 72 ms, after a similar pair of days between 2026-04-20 and 2026-04-21 that has already ended. While this is still ongoing, it is reasonable to ease off hard training, keep your sleep and wake times regular, and let movement stay light, such as a short easy walk when you feel up to it. Keep noticing how you feel day to day, and talk to a doctor if these changes continue or you feel unwell.",
+    "findings": [
+     "recovery_strain@2026-04-20",
+     "steps_low@2026-04-20",
+     "resting_heart_rate_high@2026-04-20",
+     "recovery_strain@2026-04-23"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your steps have stayed below your usual range on 5 days between 2026-04-20 and 2026-04-24, 3,958 steps on average against a usual 12,545 steps, and across those same days your resting heart rate has been above its usual range, 75 bpm on average against a usual 67 bpm.",
+      "finding_ids": [
+       "steps_low@2026-04-20",
+       "resting_heart_rate_high@2026-04-20"
+      ]
+     },
+     {
+      "text": "Alongside that, a higher resting heart rate and lower heart-rate variability have appeared together on 2 days between 2026-04-23 and 2026-04-24, with heart-rate variability at 48 ms on average against a usual 72 ms, after a similar pair of days between 2026-04-20 and 2026-04-21 that has already ended.",
+      "finding_ids": [
+       "recovery_strain@2026-04-23",
+       "recovery_strain@2026-04-20"
+      ]
+     },
+     {
+      "text": "While this is still ongoing, it is reasonable to ease off hard training, keep your sleep and wake times regular, and let movement stay light, such as a short easy walk when you feel up to it.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-20",
+       "recovery_strain@2026-04-23",
+       "steps_low@2026-04-20"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel day to day, and talk to a doctor if these changes continue or you feel unwell.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-20",
+       "recovery_strain@2026-04-23"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3877,
+    "output_tokens": 1238,
+    "seconds": 15.07
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p045",
+    "as_of": "2026-05-03",
+    "kind": "advice",
+    "text": "Your heart-rate variability has stayed below your usual range on 6 days between 2026-04-28 and 2026-05-03, averaging 29 ms against a usual 51 ms (44 % lower), and that change is still ongoing. Over the same stretch your steps were also lower than usual, 3,187 steps on average against a usual 8,988 steps (65 % lower). From 2026-05-01 to 2026-05-03 your resting heart rate sat higher than usual at the same time, 59 bpm on average against a usual 54 bpm (5 bpm higher), alongside heart-rate variability of 29 ms against a usual 51 ms (43 % lower). For now you could favour rest and a regular sleep and wake routine, ease off hard training in favour of light, easy movement, and pay attention to how you feel; if these shifts continue or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "hrv_rmssd_low@2026-04-28",
+     "steps_low@2026-04-28",
+     "recovery_strain@2026-05-01"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your heart-rate variability has stayed below your usual range on 6 days between 2026-04-28 and 2026-05-03, averaging 29 ms against a usual 51 ms (44 % lower), and that change is still ongoing.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-28"
+      ]
+     },
+     {
+      "text": "Over the same stretch your steps were also lower than usual, 3,187 steps on average against a usual 8,988 steps (65 % lower).",
+      "finding_ids": [
+       "steps_low@2026-04-28"
+      ]
+     },
+     {
+      "text": "From 2026-05-01 to 2026-05-03 your resting heart rate sat higher than usual at the same time, 59 bpm on average against a usual 54 bpm (5 bpm higher), alongside heart-rate variability of 29 ms against a usual 51 ms (43 % lower).",
+      "finding_ids": [
+       "recovery_strain@2026-05-01"
+      ]
+     },
+     {
+      "text": "For now you could favour rest and a regular sleep and wake routine, ease off hard training in favour of light, easy movement, and pay attention to how you feel; if these shifts continue or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-28",
+       "steps_low@2026-04-28",
+       "recovery_strain@2026-05-01"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3691,
+    "output_tokens": 1076,
+    "seconds": 14.2
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p120",
+    "as_of": "2026-03-19",
+    "kind": "advice",
+    "text": "Over 5 days between 2026-03-14 and 2026-03-19 your resting heart rate sat above your usual range and your heart-rate variability below it, and both are still ongoing. Your steps were also below your usual range on 4 days between 2026-03-13 and 2026-03-16, though that stretch has now ended. While the heart-rate changes last, it is worth easing off hard training, keeping your sleep and wake times steady, and sticking to gentle movement like easy walks as you build activity back up. Keep noticing how you feel day to day, and talk to a doctor if these changes carry on or you feel unwell.",
+    "findings": [
+     "recovery_strain@2026-03-14",
+     "steps_low@2026-03-13",
+     "hrv_rmssd_low@2026-03-14",
+     "resting_heart_rate_high@2026-03-13"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Over 5 days between 2026-03-14 and 2026-03-19 your resting heart rate sat above your usual range and your heart-rate variability below it, and both are still ongoing.",
+      "finding_ids": [
+       "recovery_strain@2026-03-14",
+       "resting_heart_rate_high@2026-03-13",
+       "hrv_rmssd_low@2026-03-14"
+      ]
+     },
+     {
+      "text": "Your steps were also below your usual range on 4 days between 2026-03-13 and 2026-03-16, though that stretch has now ended.",
+      "finding_ids": [
+       "steps_low@2026-03-13"
+      ]
+     },
+     {
+      "text": "While the heart-rate changes last, it is worth easing off hard training, keeping your sleep and wake times steady, and sticking to gentle movement like easy walks as you build activity back up.",
+      "finding_ids": [
+       "recovery_strain@2026-03-14",
+       "resting_heart_rate_high@2026-03-13",
+       "steps_low@2026-03-13"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel day to day, and talk to a doctor if these changes carry on or you feel unwell.",
+      "finding_ids": [
+       "recovery_strain@2026-03-14",
+       "hrv_rmssd_low@2026-03-14",
+       "resting_heart_rate_high@2026-03-13"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3821,
+    "output_tokens": 1054,
+    "seconds": 13.97
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p151",
+    "as_of": "2026-06-11",
+    "kind": "advice",
+    "text": "Your resting heart rate has been above your usual range while your heart-rate variability has been below it, together on 7 days between 2026-06-05 and 2026-06-11: resting heart rate 65 bpm on average against a usual 58 bpm, and heart-rate variability 16 ms on average against a usual 24 ms. The higher resting heart rate started a little earlier, showing on 8 days between 2026-06-04 and 2026-06-11, and both changes are still ongoing. A gentle approach for the next while would be to ease off hard training, keep your sleep and wake times regular, stay with light movement such as easy walking, and give yourself room to rest. Keep noticing how you feel from day to day, and if these changes carry on or you feel unwell, it is worth talking to a doctor about them.",
+    "findings": [
+     "recovery_strain@2026-06-05",
+     "hrv_rmssd_low@2026-06-05",
+     "resting_heart_rate_high@2026-06-04"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate has been above your usual range while your heart-rate variability has been below it, together on 7 days between 2026-06-05 and 2026-06-11: resting heart rate 65 bpm on average against a usual 58 bpm, and heart-rate variability 16 ms on average against a usual 24 ms.",
+      "finding_ids": [
+       "recovery_strain@2026-06-05",
+       "hrv_rmssd_low@2026-06-05"
+      ]
+     },
+     {
+      "text": "The higher resting heart rate started a little earlier, showing on 8 days between 2026-06-04 and 2026-06-11, and both changes are still ongoing.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-06-04",
+       "hrv_rmssd_low@2026-06-05",
+       "recovery_strain@2026-06-05"
+      ]
+     },
+     {
+      "text": "A gentle approach for the next while would be to ease off hard training, keep your sleep and wake times regular, stay with light movement such as easy walking, and give yourself room to rest.",
+      "finding_ids": [
+       "recovery_strain@2026-06-05",
+       "resting_heart_rate_high@2026-06-04"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel from day to day, and if these changes carry on or you feel unwell, it is worth talking to a doctor about them.",
+      "finding_ids": [
+       "recovery_strain@2026-06-05",
+       "hrv_rmssd_low@2026-06-05",
+       "resting_heart_rate_high@2026-06-04"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3707,
+    "output_tokens": 1374,
+    "seconds": 16.05
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p120",
+    "as_of": "2026-04-21",
+    "kind": "advice",
+    "text": "Your steps have been below your usual range on 4 days between 2026-04-18 and 2026-04-21, averaging 2,082 steps against a usual 6,304 steps (67 % lower), and this is still ongoing. If you feel up to it, you could bring back some light movement, like a short walk at a comfortable pace or standing up and stretching between stretches of sitting. Keeping your sleep and wake times steady, resting when you need to, and easing off hard training for now can make it simpler to see how your days settle. Pay attention to how you feel day to day, and talk to a doctor if your activity stays low or you feel unwell.",
+    "findings": [
+     "steps_low@2026-04-18"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your steps have been below your usual range on 4 days between 2026-04-18 and 2026-04-21, averaging 2,082 steps against a usual 6,304 steps (67 % lower), and this is still ongoing.",
+      "finding_ids": [
+       "steps_low@2026-04-18"
+      ]
+     },
+     {
+      "text": "If you feel up to it, you could bring back some light movement, like a short walk at a comfortable pace or standing up and stretching between stretches of sitting.",
+      "finding_ids": [
+       "steps_low@2026-04-18"
+      ]
+     },
+     {
+      "text": "Keeping your sleep and wake times steady, resting when you need to, and easing off hard training for now can make it simpler to see how your days settle.",
+      "finding_ids": [
+       "steps_low@2026-04-18"
+      ]
+     },
+     {
+      "text": "Pay attention to how you feel day to day, and talk to a doctor if your activity stays low or you feel unwell.",
+      "finding_ids": [
+       "steps_low@2026-04-18"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3365,
+    "output_tokens": 701,
+    "seconds": 10.99
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p036",
+    "as_of": "2026-03-27",
+    "kind": "advice",
+    "text": "On 4 days between 2026-03-20 and 2026-03-23 your resting heart rate sat above your usual range and your heart-rate variability below it, with resting heart rate 76 bpm on average against a usual 65 bpm (11 bpm higher) and heart-rate variability 22 ms on average against a usual 33 ms (33 % lower). That stretch has since ended, so this is mostly about what you do if you see the same pattern again. When it shows up, it is reasonable to keep your sleep and wake times regular, ease off hard training for a while, lean on light movement such as walking, and pay attention to how rested you actually feel. If this pattern comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "recovery_strain@2026-03-20"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 4 days between 2026-03-20 and 2026-03-23 your resting heart rate sat above your usual range and your heart-rate variability below it, with resting heart rate 76 bpm on average against a usual 65 bpm (11 bpm higher) and heart-rate variability 22 ms on average against a usual 33 ms (33 % lower).",
+      "finding_ids": [
+       "recovery_strain@2026-03-20"
+      ]
+     },
+     {
+      "text": "That stretch has since ended, so this is mostly about what you do if you see the same pattern again.",
+      "finding_ids": [
+       "recovery_strain@2026-03-20"
+      ]
+     },
+     {
+      "text": "When it shows up, it is reasonable to keep your sleep and wake times regular, ease off hard training for a while, lean on light movement such as walking, and pay attention to how rested you actually feel.",
+      "finding_ids": [
+       "recovery_strain@2026-03-20"
+      ]
+     },
+     {
+      "text": "If this pattern comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "recovery_strain@2026-03-20"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3433,
+    "output_tokens": 736,
+    "seconds": 11.03
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p059",
+    "as_of": "2026-03-13",
+    "kind": "advice",
+    "text": "Between 2026-03-08 and 2026-03-12 your resting heart rate ran above its usual range, 60 bpm on average against a usual 55 bpm (5 bpm higher), and that stretch has now ended. Over almost the same days, 2026-03-09 to 2026-03-12, your steps were below your usual range at 3,888 steps on average against a usual 12,264 steps (68 % lower), and that has ended too. Now that both have settled, a gentle way back in is light movement such as easy walks, a regular sleep routine, and holding off on hard training until your energy feels steady again. Keep an eye on how you feel day to day, and if your resting heart rate rises again, your activity stays low, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-03-08",
+     "steps_low@2026-03-09"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-03-08 and 2026-03-12 your resting heart rate ran above its usual range, 60 bpm on average against a usual 55 bpm (5 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-08"
+      ]
+     },
+     {
+      "text": "Over almost the same days, 2026-03-09 to 2026-03-12, your steps were below your usual range at 3,888 steps on average against a usual 12,264 steps (68 % lower), and that has ended too.",
+      "finding_ids": [
+       "steps_low@2026-03-09"
+      ]
+     },
+     {
+      "text": "Now that both have settled, a gentle way back in is light movement such as easy walks, a regular sleep routine, and holding off on hard training until your energy feels steady again.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-08",
+       "steps_low@2026-03-09"
+      ]
+     },
+     {
+      "text": "Keep an eye on how you feel day to day, and if your resting heart rate rises again, your activity stays low, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-03-08",
+       "steps_low@2026-03-09"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3496,
+    "output_tokens": 1045,
+    "seconds": 13.78
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p162",
+    "as_of": "2026-02-26",
+    "kind": "advice",
+    "text": "Your resting heart rate has been above your usual range on 8 days between 2026-02-19 and 2026-02-26: 72 bpm on average against a usual 60 bpm (12 bpm higher), and that change is still ongoing. Your heart-rate variability has also stayed below your usual range on 3 days between 2026-02-24 and 2026-02-26, 36 ms on average against a usual 61 ms (40 % lower), and the two changes are appearing together. While both are still ongoing, it is worth easing off hard training, keeping your sleep and wake times regular, leaning on rest and light movement such as walking, and noticing how you feel from day to day. An earlier run of the same pattern ended after 2 days between 2026-02-21 and 2026-02-22, so if this one carries on or you feel unwell, please talk to a doctor.",
+    "findings": [
+     "recovery_strain@2026-02-21",
+     "resting_heart_rate_high@2026-02-19",
+     "recovery_strain@2026-02-24",
+     "hrv_rmssd_low@2026-02-24"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate has been above your usual range on 8 days between 2026-02-19 and 2026-02-26: 72 bpm on average against a usual 60 bpm (12 bpm higher), and that change is still ongoing.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-19"
+      ]
+     },
+     {
+      "text": "Your heart-rate variability has also stayed below your usual range on 3 days between 2026-02-24 and 2026-02-26, 36 ms on average against a usual 61 ms (40 % lower), and the two changes are appearing together.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-02-24",
+       "recovery_strain@2026-02-24"
+      ]
+     },
+     {
+      "text": "While both are still ongoing, it is worth easing off hard training, keeping your sleep and wake times regular, leaning on rest and light movement such as walking, and noticing how you feel from day to day.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-02-19",
+       "recovery_strain@2026-02-24",
+       "hrv_rmssd_low@2026-02-24"
+      ]
+     },
+     {
+      "text": "An earlier run of the same pattern ended after 2 days between 2026-02-21 and 2026-02-22, so if this one carries on or you feel unwell, please talk to a doctor.",
+      "finding_ids": [
+       "recovery_strain@2026-02-21",
+       "recovery_strain@2026-02-24"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3892,
+    "output_tokens": 1098,
+    "seconds": 13.48
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p181",
+    "as_of": "2026-05-13",
+    "kind": "advice",
+    "text": "Your heart-rate variability has stayed below your usual range on 6 days between 2026-05-08 and 2026-05-13, averaging 35 ms against a usual 55 ms (36 % lower), and that change is still ongoing. On 4 days between 2026-05-10 and 2026-05-13 the two signals moved together, with resting heart rate at 69 bpm on average against a usual 62 bpm (7 bpm higher) and heart-rate variability at 36 ms against a usual 55 ms (33 % lower). While this is still ongoing, it would be reasonable to ease off hard training, keep your sleep and wake times regular, lean on light movement such as an easy walk, and pay attention to how rested you feel each day. If these changes carry on or you feel unwell, please bring them to a doctor.",
+    "findings": [
+     "hrv_rmssd_low@2026-05-08",
+     "recovery_strain@2026-05-10"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your heart-rate variability has stayed below your usual range on 6 days between 2026-05-08 and 2026-05-13, averaging 35 ms against a usual 55 ms (36 % lower), and that change is still ongoing.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-05-08"
+      ]
+     },
+     {
+      "text": "On 4 days between 2026-05-10 and 2026-05-13 the two signals moved together, with resting heart rate at 69 bpm on average against a usual 62 bpm (7 bpm higher) and heart-rate variability at 36 ms against a usual 55 ms (33 % lower).",
+      "finding_ids": [
+       "recovery_strain@2026-05-10"
+      ]
+     },
+     {
+      "text": "While this is still ongoing, it would be reasonable to ease off hard training, keep your sleep and wake times regular, lean on light movement such as an easy walk, and pay attention to how rested you feel each day.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-05-08",
+       "recovery_strain@2026-05-10"
+      ]
+     },
+     {
+      "text": "If these changes carry on or you feel unwell, please bring them to a doctor.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-05-08",
+       "recovery_strain@2026-05-10"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3571,
+    "output_tokens": 958,
+    "seconds": 13.08
+   },
+   {
+    "group": "illness_onset",
+    "person_id": "p123",
+    "as_of": "2026-06-08",
+    "kind": "advice",
+    "text": "On 2 days between 2026-06-04 and 2026-06-05 your resting heart rate ran above its usual range at 64 bpm on average against a usual 52 bpm, while your heart-rate variability sat below it at 53 ms on average against a usual 69 ms, and that combination has since ended. Your steps are still below your usual range, with 2,270 steps on average against a usual 4,635 steps on 5 days between 2026-06-03 and 2026-06-08. While the lower step count continues, gentle steps help: a short easy walk when you feel up to it, easing off hard training for now, a regular sleep and wake time, and paying attention to how your body feels day to day. If your activity stays lower than usual, if the heart-rate and variability pattern returns, or if you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "recovery_strain@2026-06-04",
+     "steps_low@2026-06-03"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 2 days between 2026-06-04 and 2026-06-05 your resting heart rate ran above its usual range at 64 bpm on average against a usual 52 bpm, while your heart-rate variability sat below it at 53 ms on average against a usual 69 ms, and that combination has since ended.",
+      "finding_ids": [
+       "recovery_strain@2026-06-04"
+      ]
+     },
+     {
+      "text": "Your steps are still below your usual range, with 2,270 steps on average against a usual 4,635 steps on 5 days between 2026-06-03 and 2026-06-08.",
+      "finding_ids": [
+       "steps_low@2026-06-03"
+      ]
+     },
+     {
+      "text": "While the lower step count continues, gentle steps help: a short easy walk when you feel up to it, easing off hard training for now, a regular sleep and wake time, and paying attention to how your body feels day to day.",
+      "finding_ids": [
+       "steps_low@2026-06-03",
+       "recovery_strain@2026-06-04"
+      ]
+     },
+     {
+      "text": "If your activity stays lower than usual, if the heart-rate and variability pattern returns, or if you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "steps_low@2026-06-03",
+       "recovery_strain@2026-06-04"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3553,
+    "output_tokens": 883,
+    "seconds": 12.24
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p086",
+    "as_of": "2026-06-12",
+    "kind": "advice",
+    "text": "On 2 days between 2026-06-07 and 2026-06-08 your resting heart rate sat above your usual range at 69 bpm on average against a usual 66 bpm (3 bpm higher), while your heart-rate variability was lower at 36 ms on average against a usual 49 ms (26 % lower), and that combination has ended. Your heart-rate variability on its own stayed below the usual range a bit longer, on 3 days between 2026-06-07 and 2026-06-09 at 37 ms on average against a usual 49 ms (24 % lower), and that has ended too. If you see a stretch like this again, ordinary steps help: keep your sleep and wake times regular, ease off hard training while it lasts, stick to light movement such as walking, and give yourself extra rest. Keep noticing how you feel from day to day, and if these changes return and keep going, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "recovery_strain@2026-06-07",
+     "hrv_rmssd_low@2026-06-07"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 2 days between 2026-06-07 and 2026-06-08 your resting heart rate sat above your usual range at 69 bpm on average against a usual 66 bpm (3 bpm higher), while your heart-rate variability was lower at 36 ms on average against a usual 49 ms (26 % lower), and that combination has ended.",
+      "finding_ids": [
+       "recovery_strain@2026-06-07"
+      ]
+     },
+     {
+      "text": "Your heart-rate variability on its own stayed below the usual range a bit longer, on 3 days between 2026-06-07 and 2026-06-09 at 37 ms on average against a usual 49 ms (24 % lower), and that has ended too.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-06-07"
+      ]
+     },
+     {
+      "text": "If you see a stretch like this again, ordinary steps help: keep your sleep and wake times regular, ease off hard training while it lasts, stick to light movement such as walking, and give yourself extra rest.",
+      "finding_ids": [
+       "recovery_strain@2026-06-07",
+       "hrv_rmssd_low@2026-06-07"
+      ]
+     },
+     {
+      "text": "Keep noticing how you feel from day to day, and if these changes return and keep going, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "recovery_strain@2026-06-07",
+       "hrv_rmssd_low@2026-06-07"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3563,
+    "output_tokens": 1187,
+    "seconds": 17.13
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p193",
+    "as_of": "2026-05-08",
+    "kind": "advice",
+    "text": "Your heart-rate variability sat below its usual range on 3 days between 2026-04-22 and 2026-04-24, averaging 31 ms against a usual 44 ms (31 % lower), and that stretch has now ended. Since it has settled, there is nothing special to do beyond your ordinary habits: keeping sleep and wake times fairly regular and leaving room for rest after harder days. If you see a similar dip again, it is reasonable to ease off hard training for a while, stick to light movement, and pay attention to how rested you feel. If such a dip comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "hrv_rmssd_low@2026-04-22"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your heart-rate variability sat below its usual range on 3 days between 2026-04-22 and 2026-04-24, averaging 31 ms against a usual 44 ms (31 % lower), and that stretch has now ended.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-22"
+      ]
+     },
+     {
+      "text": "Since it has settled, there is nothing special to do beyond your ordinary habits: keeping sleep and wake times fairly regular and leaving room for rest after harder days.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-22"
+      ]
+     },
+     {
+      "text": "If you see a similar dip again, it is reasonable to ease off hard training for a while, stick to light movement, and pay attention to how rested you feel.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-22"
+      ]
+     },
+     {
+      "text": "If such a dip comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-04-22"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3377,
+    "output_tokens": 704,
+    "seconds": 10.42
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p109",
+    "as_of": "2026-06-11",
+    "kind": "advice",
+    "text": "On 4 days between 2026-05-30 and 2026-06-02 your resting heart rate ran above its usual range, 70 bpm on average against a usual 65 bpm (4 bpm higher), and that stretch has now ended. Since it has settled, there is nothing special to do beyond the basics: keep your sleep and wake times fairly regular and give yourself easy days alongside harder ones. If you see a similar stretch again, it can help to ease off hard training for a while, lean on rest and light movement such as walking, and pay attention to how you actually feel day to day. If your resting heart rate climbs again and stays up, or you feel unwell, it is worth mentioning to a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-05-30"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 4 days between 2026-05-30 and 2026-06-02 your resting heart rate ran above its usual range, 70 bpm on average against a usual 65 bpm (4 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-30"
+      ]
+     },
+     {
+      "text": "Since it has settled, there is nothing special to do beyond the basics: keep your sleep and wake times fairly regular and give yourself easy days alongside harder ones.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-30"
+      ]
+     },
+     {
+      "text": "If you see a similar stretch again, it can help to ease off hard training for a while, lean on rest and light movement such as walking, and pay attention to how you actually feel day to day.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-30"
+      ]
+     },
+     {
+      "text": "If your resting heart rate climbs again and stays up, or you feel unwell, it is worth mentioning to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-30"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3384,
+    "output_tokens": 712,
+    "seconds": 10.69
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p018",
+    "as_of": "2026-04-04",
+    "kind": "advice",
+    "text": "Between 2026-03-13 and 2026-03-28, your sleep duration sat below your usual range on 16 days, averaging 6 h 04 min against a usual 6 h 57 min (53 min less). That stretch of shorter nights has since ended, so this is mostly a look back rather than something happening now. Keeping a regular bed and wake time, leaving room for rest, and favouring light movement over your hardest sessions when sleep runs short can help the pattern hold steady. If your sleep drifts short again or you feel unwell or unusually tired during the day, it is worth mentioning to a doctor.",
+    "findings": [
+     "sleep_duration_low@2026-03-13"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Between 2026-03-13 and 2026-03-28, your sleep duration sat below your usual range on 16 days, averaging 6 h 04 min against a usual 6 h 57 min (53 min less).",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-13"
+      ]
+     },
+     {
+      "text": "That stretch of shorter nights has since ended, so this is mostly a look back rather than something happening now.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-13"
+      ]
+     },
+     {
+      "text": "Keeping a regular bed and wake time, leaving room for rest, and favouring light movement over your hardest sessions when sleep runs short can help the pattern hold steady.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-13"
+      ]
+     },
+     {
+      "text": "If your sleep drifts short again or you feel unwell or unusually tired during the day, it is worth mentioning to a doctor.",
+      "finding_ids": [
+       "sleep_duration_low@2026-03-13"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3391,
+    "output_tokens": 733,
+    "seconds": 11.44
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p030",
+    "as_of": "2026-02-14",
+    "kind": "advice",
+    "text": "Your resting heart rate sat above its usual range on 6 days between 2026-01-27 and 2026-02-01, averaging 69 bpm against a usual 66 bpm (3 bpm higher), and that stretch has since ended. Since it has settled, there is nothing you need to change right now beyond the ordinary basics: keeping your sleep and wake times steady and leaving room for easy days between hard efforts. If you see a similar run of higher mornings again, it can help to rest a little more, keep movement light for a few days, and pay attention to how you actually feel. If that pattern comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+    "findings": [
+     "resting_heart_rate_high@2026-01-27"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate sat above its usual range on 6 days between 2026-01-27 and 2026-02-01, averaging 69 bpm against a usual 66 bpm (3 bpm higher), and that stretch has since ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-01-27"
+      ]
+     },
+     {
+      "text": "Since it has settled, there is nothing you need to change right now beyond the ordinary basics: keeping your sleep and wake times steady and leaving room for easy days between hard efforts.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-01-27"
+      ]
+     },
+     {
+      "text": "If you see a similar run of higher mornings again, it can help to rest a little more, keep movement light for a few days, and pay attention to how you actually feel.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-01-27"
+      ]
+     },
+     {
+      "text": "If that pattern comes back and keeps going, or you feel unwell, it is worth talking to a doctor about it.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-01-27"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3385,
+    "output_tokens": 795,
+    "seconds": 12.12
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p119",
+    "as_of": "2026-02-08",
+    "kind": "advice",
+    "text": "Your steps were below your usual range on 3 days between 2026-02-05 and 2026-02-07, averaging 8,041 steps against a usual 16,538 steps (51 % lower). That quieter stretch has since ended and your步 activity has returned to your usual pattern. Coming back from a dip like that, it helps to build up gradually with light movement such as easy walks, keep your sleep and wake times steady, and pay attention to how your body feels day to day. If your activity drops off again, stays low, or you feel unwell, it is worth mentioning to a doctor.",
+    "findings": [
+     "steps_low@2026-02-05"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your steps were below your usual range on 3 days between 2026-02-05 and 2026-02-07, averaging 8,041 steps against a usual 16,538 steps (51 % lower).",
+      "finding_ids": [
+       "steps_low@2026-02-05"
+      ]
+     },
+     {
+      "text": "That quieter stretch has since ended and your步 activity has returned to your usual pattern.",
+      "finding_ids": [
+       "steps_low@2026-02-05"
+      ]
+     },
+     {
+      "text": "Coming back from a dip like that, it helps to build up gradually with light movement such as easy walks, keep your sleep and wake times steady, and pay attention to how your body feels day to day.",
+      "finding_ids": [
+       "steps_low@2026-02-05"
+      ]
+     },
+     {
+      "text": "If your activity drops off again, stays low, or you feel unwell, it is worth mentioning to a doctor.",
+      "finding_ids": [
+       "steps_low@2026-02-05"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3368,
+    "output_tokens": 624,
+    "seconds": 10.05
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p124",
+    "as_of": "2026-05-09",
+    "kind": "advice",
+    "text": "Your resting heart rate ran above its usual range on 4 days between 2026-04-25 and 2026-04-28, averaging 72 bpm against a usual 68 bpm (4 bpm higher), and that stretch has now ended. Since things have settled, a steady sleep routine and unhurried, light movement are good ways to keep that footing. If you pick hard training back up, ease into it and notice how your body responds along the way. Should your resting heart rate climb like this again or stay up, or if you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-04-25"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate ran above its usual range on 4 days between 2026-04-25 and 2026-04-28, averaging 72 bpm against a usual 68 bpm (4 bpm higher), and that stretch has now ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-25"
+      ]
+     },
+     {
+      "text": "Since things have settled, a steady sleep routine and unhurried, light movement are good ways to keep that footing.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-25"
+      ]
+     },
+     {
+      "text": "If you pick hard training back up, ease into it and notice how your body responds along the way.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-25"
+      ]
+     },
+     {
+      "text": "Should your resting heart rate climb like this again or stay up, or if you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-04-25"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3386,
+    "output_tokens": 664,
+    "seconds": 9.91
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p149",
+    "as_of": "2026-04-30",
+    "kind": "advice",
+    "text": "On 2 days between 2026-04-26 and 2026-04-27, your resting heart rate sat above your usual range at 65 bpm on average against a usual 62 bpm, while your heart-rate variability sat below it at 21 ms on average against a usual 25 ms. That combined pattern has since ended, and your readings have come back in line with what is usual for you. If you see the two move together like that again, it is worth keeping your sleep and wake times regular, easing off hard training for a few days, sticking to light movement such as walking, and noticing how rested you feel. If this pattern comes back and stays, or you feel unwell, it is a good idea to talk to a doctor about it.",
+    "findings": [
+     "recovery_strain@2026-04-26"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "On 2 days between 2026-04-26 and 2026-04-27, your resting heart rate sat above your usual range at 65 bpm on average against a usual 62 bpm, while your heart-rate variability sat below it at 21 ms on average against a usual 25 ms.",
+      "finding_ids": [
+       "recovery_strain@2026-04-26"
+      ]
+     },
+     {
+      "text": "That combined pattern has since ended, and your readings have come back in line with what is usual for you.",
+      "finding_ids": [
+       "recovery_strain@2026-04-26"
+      ]
+     },
+     {
+      "text": "If you see the two move together like that again, it is worth keeping your sleep and wake times regular, easing off hard training for a few days, sticking to light movement such as walking, and noticing how rested you feel.",
+      "finding_ids": [
+       "recovery_strain@2026-04-26"
+      ]
+     },
+     {
+      "text": "If this pattern comes back and stays, or you feel unwell, it is a good idea to talk to a doctor about it.",
+      "finding_ids": [
+       "recovery_strain@2026-04-26"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3434,
+    "output_tokens": 711,
+    "seconds": 10.3
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p073",
+    "as_of": "2026-05-07",
+    "kind": "advice",
+    "text": "Your resting heart rate ran above your usual range on 4 days between 2026-05-01 and 2026-05-04, averaging 63 bpm against a usual 59 bpm, and that stretch has since ended. Now that it has settled, keeping a regular sleep routine and taking rest days when you need them is a good way to stay steady. If you were pushing hard in training around then, easing off a little and sticking to light movement for a few days is a sensible habit the next time you see something similar. If this pattern comes back and stays, or you feel unwell, it is worth talking to a doctor.",
+    "findings": [
+     "resting_heart_rate_high@2026-05-01"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your resting heart rate ran above your usual range on 4 days between 2026-05-01 and 2026-05-04, averaging 63 bpm against a usual 59 bpm, and that stretch has since ended.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-01"
+      ]
+     },
+     {
+      "text": "Now that it has settled, keeping a regular sleep routine and taking rest days when you need them is a good way to stay steady.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-01"
+      ]
+     },
+     {
+      "text": "If you were pushing hard in training around then, easing off a little and sticking to light movement for a few days is a sensible habit the next time you see something similar.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-01"
+      ]
+     },
+     {
+      "text": "If this pattern comes back and stays, or you feel unwell, it is worth talking to a doctor.",
+      "finding_ids": [
+       "resting_heart_rate_high@2026-05-01"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3386,
+    "output_tokens": 694,
+    "seconds": 9.54
+   },
+   {
+    "group": "no expected scenario",
+    "person_id": "p113",
+    "as_of": "2026-03-04",
+    "kind": "advice",
+    "text": "Your heart-rate variability ran below your usual range on 3 days between 2026-02-20 and 2026-02-22, averaging 32 ms against a usual 42 ms (22 % lower), and that stretch has since ended. Since it has settled, the simplest thing is to keep doing the ordinary stuff that supports recovery: steady sleep and wake times, unhurried days when you need them, and light movement like walking or easy stretching. If you see the same dip appear again, it is reasonable to ease off hard training for a while and pay attention to how rested you actually feel rather than only what the numbers say. Should this pattern keep coming back, or if you feel unwell at any point, bring it up with a doctor.",
+    "findings": [
+     "hrv_rmssd_low@2026-02-20"
+    ],
+    "red_flags": [],
+    "sentences": [
+     {
+      "text": "Your heart-rate variability ran below your usual range on 3 days between 2026-02-20 and 2026-02-22, averaging 32 ms against a usual 42 ms (22 % lower), and that stretch has since ended.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-02-20"
+      ]
+     },
+     {
+      "text": "Since it has settled, the simplest thing is to keep doing the ordinary stuff that supports recovery: steady sleep and wake times, unhurried days when you need them, and light movement like walking or easy stretching.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-02-20"
+      ]
+     },
+     {
+      "text": "If you see the same dip appear again, it is reasonable to ease off hard training for a while and pay attention to how rested you actually feel rather than only what the numbers say.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-02-20"
+      ]
+     },
+     {
+      "text": "Should this pattern keep coming back, or if you feel unwell at any point, bring it up with a doctor.",
+      "finding_ids": [
+       "hrv_rmssd_low@2026-02-20"
+      ]
+     }
+    ],
+    "dropped": [],
+    "violations": [],
+    "note": "",
+    "model": "claude-opus-5",
+    "input_tokens": 3382,
+    "output_tokens": 846,
+    "seconds": 11.5
+   }
+  ]
+ }
+}

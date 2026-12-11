@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import advice, daily, display, evaluate, llm, report, safety, synth
+from bodybaseline import advice, advice_eval, daily, display, evaluate, llm, report, safety, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -187,33 +187,81 @@ def _findings(args: argparse.Namespace) -> int:
     return 0
 
 
-def _eval(args: argparse.Namespace) -> int:
-    directory = Path(args.directory)
-    rules = rules_module.load(args.rules)
+def _cohort(directory: Path) -> tuple[list[daily.Observation], dict[str, synth.Truth], str]:
+    """The data and truth written by `bodybaseline synth`, and a line describing them."""
     observations = daily.read(directory / "daily.csv")
     truth_path = directory / "truth.json"
     truth = synth.read_truth(truth_path)
     generator = json.loads(truth_path.read_text(encoding="utf-8")).get("generator", {})
+    described = (
+        f"{len(truth)} synthetic people, {next(iter(truth.values())).days} days each, "
+        f"generator version {generator.get('version')}, seed {generator.get('seed')}"
+    )
+    return observations, truth, described
+
+
+def _write(args: argparse.Namespace, report_text: str, document: dict) -> None:
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(report_text, encoding="utf-8")
+    if args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(document, indent=1, ensure_ascii=False) + "\n"
+        Path(args.json).write_text(text, encoding="utf-8")
+
+
+def _eval(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    observations, truth, described = _cohort(Path(args.directory))
     results = evaluate.run(observations, truth, rules)
     context = {
         "date": date.today().isoformat(),
         "command": " ".join(["bodybaseline", *args.argv]),
-        "data": (
-            f"{len(truth)} synthetic people, {next(iter(truth.values())).days} days each, "
-            f"generator version {generator.get('version')}, seed {generator.get('seed')}"
-        ),
+        "data": described,
         "rules": f"{rules.path}, version {rules.version}",
         "machine": evaluate.machine(),
     }
-    report = evaluate.markdown(results, context)
-    print(report)
-    if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(report, encoding="utf-8")
-    if args.json:
-        document = {"context": context, "results": [r.as_dict() for r in results]}
-        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+    text = evaluate.markdown(results, context)
+    print(text)
+    _write(args, text, {"context": context, "results": [r.as_dict() for r in results]})
+    return 0
+
+
+def _advice_eval(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, truth, described = _cohort(Path(args.directory))
+    analyses = analyse(observations, rules)
+    found = advice_eval.paths(analyses, truth, rules, safety_rules)
+    backend = _backend(args)
+    given = None
+    if backend is not None:
+        chosen = advice_eval.sample(
+            found, analyses, truth, args.sample, args.seed, safety_rules.lookback_days
+        )
+        given = advice_eval.answers(chosen, analyses, rules, safety_rules, backend)
+    placeholders = f"{len(safety_rules.placeholders)} of {len(safety_rules.red_flags)}"
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}, "
+        f"{placeholders} red-flag thresholds are placeholders",
+        "machine": evaluate.machine(),
+    }
+    if given is not None:
+        source = f"replayed from {args.replay}" if args.replay else f"live, {args.backend}"
+        context["model"] = f"{given.model} ({source})"
+        context["sample"] = f"up to {args.sample} prompts per group, seed {args.seed}"
+    text = advice_eval.markdown(found, given, context)
+    print(text)
+    document = {
+        "context": context,
+        "paths": found.as_dict(),
+        "answers": given.as_dict() if given is not None else None,
+    }
+    _write(args, text, document)
     return 0
 
 
@@ -342,6 +390,19 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--out", help="also write the report to this Markdown file")
     ev.add_argument("--json", help="also write the results to this JSON file")
     ev.set_defaults(run=_eval)
+
+    tally = commands.add_parser(
+        "advice-eval", help="measure the advice step on synthetic people: paths, checks, cost"
+    )
+    tally.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    tally.add_argument("--sample", type=int, default=10, help="prompts per group sent to the model")
+    tally.add_argument("--seed", type=int, default=1, help="seed for choosing the sample")
+    tally.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    tally.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    tally.add_argument("--out", help="also write the report to this Markdown file")
+    tally.add_argument("--json", help="also write the results to this JSON file")
+    _model_options(tally)
+    tally.set_defaults(run=_advice_eval)
 
     page = commands.add_parser("report", help="write one person's report as an HTML page")
     page.add_argument("file")

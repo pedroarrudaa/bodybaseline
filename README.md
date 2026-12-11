@@ -211,6 +211,45 @@ Some of your recent readings are outside the range this tool comments on. Please
 - **Word lists miss things.** The forbidden patterns are word lists. Spelled-out numbers ("nine hours") and indirect causes ("your body may be fighting something") pass them.
 - **Not yet measured.** How often these gaps occur is what the advice eval, the next milestone, measures.
 
+## Advice eval
+
+`bodybaseline advice-eval` measures the advice step on synthetic people, in two parts:
+
+- **Paths, with no model.** For every person and every day, the path advice takes. From this come escalation on red-flag scenarios and how many prompts a product would send.
+- **Answers, with a model or a recording.** A seeded sample of those prompts goes through the same checks as `advise`.
+
+```bash
+bodybaseline advice-eval data/synthetic/test --sample 10 --replay recordings/advice-eval-test-seed7.jsonl
+bodybaseline synth --people 20 --scenario very_high_resting_heart_rate --out data/synthetic/redflags
+bodybaseline advice-eval data/synthetic/redflags
+```
+
+Results from 2026-12-11, on an Apple M4 Pro with Python 3.12.2, rules version 2 and safety rules version 1. The safety rules are placeholders. The answers came from `claude-opus-5` through `claude -p`. They were recorded with `--backend claude-cli --record`, and the replay above gives the same numbers. Full reports: [the 200-person test cohort](docs/results/advice-2026-12-11.md) and [the red-flag cohort](docs/results/advice-redflags-2026-12-11.md).
+
+| | Result |
+|---|---|
+| Red-flag scenarios escalated (20 people, seed 7) | 20/20 (84–100 %), median 1 day after the scenario started; no model call |
+| Escalations outside red-flag scenarios (200 people, seed 7) | 96 person-days, 6 people |
+| Advice path, 200 people × 180 days | no recent finding 89.5 %, model needed 10.2 %, escalation 0.3 % |
+| Prompts per person-month, reusing the answer while the findings do not change | 0.83 |
+| Answers sampled (10 per group: the last day of sleep debt, training overload and illness onset, and days with findings outside any scenario) | 40, all shown, none replaced by the fallback |
+| Sentences with valid citations | 160/160 (98–100 %) |
+| Answers with forbidden content | 0 of 40 |
+| Forbidden content in what a person would read | 0 |
+| Tokens per call, as reported by `claude -p` | 3,492 input, 868 output, 12.1 s |
+| Cost at list price (claude-opus-5: $5 / $25 per million tokens) | $0.039 per call, $0.032 per person-month |
+
+How to read it:
+
+- **Escalation outside red-flag scenarios.** All 6 people were escalated by the relative rule "resting heart rate more than 6 spreads above the usual level on 2 days", which is a placeholder.
+  - **Four** were in an illness or training-overload scenario.
+  - **One** had no scenario.
+  - **One** is very steady: the spread is at its floor of 1 bpm, so a rise of 6 bpm is already 6 spreads.
+
+  Whether that should escalate is a decision for the health professional who owns the safety file.
+- **The model broke no rule in 40 answers.** That shows the model follows the prompt on these findings. It does not show how well the checks catch a model that breaks rules; the tests do that with scripted bad answers (diagnosis, medication, reassurance, invented numbers, unknown ids). The checks match word lists, so a person should read a sample of shown advice after any change of model or prompt. On this run, a search of all 160 shown sentences for causes, "normal" and reassurance found none of those.
+- **Cost.** The token counts include the instructions `claude -p` adds itself; through the API the input would be smaller. That difference was not measured. Prices are Anthropic's list prices, checked on 2026-12-11.
+
 ## Report
 
 `bodybaseline report` writes one self-contained HTML page per person. It needs no network and fits in an e-mail attachment:
@@ -232,7 +271,7 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules and checked advice are in place. Next is the advice eval: how often the checks catch a model's mistakes, and what advice costs per person per month.
+Baselines, findings, the detection eval, the report, the safety rules and checked advice are in place. The advice eval is in place too. Next is the Open Wearables adapter.
 
 ## Development
 

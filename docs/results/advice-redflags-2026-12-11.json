@@ -1,0 +1,28 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline advice-eval data/synthetic/redflags --out docs/results/advice-redflags-2026-12-11.md --json docs/results/advice-redflags-2026-12-11.json",
+  "data": "20 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "safety rules": "bodybaseline/rules/safety.toml, version 1, 4 of 4 red-flag thresholds are placeholders",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2"
+ },
+ "paths": {
+  "people": 20,
+  "person_days": 3600,
+  "person_months": 120.0,
+  "paths": {
+   "escalation": 370,
+   "no_findings": 3121,
+   "model": 109
+  },
+  "distinct_prompts": 19,
+  "prompts_per_person_month": 0.16,
+  "red_flag_scenarios": 20,
+  "red_flag_scenarios_escalated": 20,
+  "median_escalation_delay_days": 1.0,
+  "escalation_days_outside_red_flag_scenarios": 0,
+  "people_escalated_outside_red_flag_scenarios": 0
+ },
+ "answers": null
+}
