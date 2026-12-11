@@ -58,6 +58,29 @@ bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/cohort
 
 This writes `daily.csv` and `truth.json` side by side. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](docs/synthetic-people.md).
 
+## Personal baselines
+
+For each person, metric and day, the baseline is the median and the median absolute deviation of the valid days in the 28 days before. The day itself is never included. A day is then scored in robust units: how many spreads it sits from the person's usual level.
+
+- **HRV and steps are scored on a log scale**, because they vary in proportion to their level.
+- **A spread floor per metric** keeps a very steady person from being flagged for a change of one beat.
+- **A baseline is trusted after 14 valid days.** Before that, the day is "warming up" and cannot raise a finding.
+- **Some days do not feed the baseline.** Implausible readings and the first three days after a time-zone change are left out.
+- **A new device starts a new baseline**, because devices measure differently.
+
+```console
+$ bodybaseline baseline data/synthetic/demo/daily.csv --metric resting_heart_rate --last 3
+p001, resting heart rate: last 3 days with data
+  day                    value             usual  spreads  status
+  2026-02-23            73 bpm            66 bpm     +2.4  scored
+  2026-02-24            71 bpm            66 bpm     +1.7  scored
+  2026-02-25            74 bpm            66 bpm     +2.7  scored
+```
+
+(These rows are from the demo person on its synthetic illness days. The command prints the last days of the file.)
+
+Every number is in [bodybaseline/rules/default.toml](bodybaseline/rules/default.toml), and the reasons are in [docs/adr/0001-robust-personal-baselines.md](docs/adr/0001-robust-personal-baselines.md).
+
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).

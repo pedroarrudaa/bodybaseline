@@ -7,7 +7,34 @@ import os
 import sys
 from collections.abc import Sequence
 
-from bodybaseline import daily, synth
+from bodybaseline import daily, display, synth
+from bodybaseline import rules as rules_module
+from bodybaseline.baseline import score
+
+
+def _person(observations: list[daily.Observation], person_id: str | None):
+    grouped = daily.group(observations)
+    if person_id is None:
+        if len(grouped) != 1:
+            raise daily.DataError(f"the file has {len(grouped)} people; choose one with --person")
+        person_id = next(iter(grouped))
+    if person_id not in grouped:
+        raise daily.DataError(f"no person {person_id!r} in the file")
+    return person_id, grouped[person_id]
+
+
+def _baseline(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    person_id, metrics = _person(daily.read(args.file), args.person)
+    metric = daily.Metric(args.metric)
+    days = score(metrics.get(metric, {}), metric, rules)[-args.last :]
+    print(f"{person_id}, {metric.label}: last {len(days)} days with data")
+    print(f"  {'day':<10}  {'value':>16}  {'usual':>16}  {'spreads':>7}  status")
+    for d in days:
+        usual = display.value(metric, d.usual) if d.usual is not None else "-"
+        z = f"{d.z:+.1f}" if d.z is not None else "-"
+        print(f"  {d.day}  {display.value(metric, d.value):>16}  {usual:>16}  {z:>7}  {d.status}")
+    return 0
 
 
 def _synth(args: argparse.Namespace) -> int:
@@ -75,6 +102,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gen.add_argument("--out", required=True, help="directory for daily.csv and truth.json")
     gen.set_defaults(run=_synth)
+
+    base = commands.add_parser("baseline", help="show one person's baseline, day by day")
+    base.add_argument("file")
+    base.add_argument("--person", help="person id (needed when the file has several people)")
+    base.add_argument("--metric", choices=[m.value for m in daily.Metric], required=True)
+    base.add_argument("--last", type=int, default=21, help="how many days to show")
+    base.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    base.set_defaults(run=_baseline)
     return parser
 
 
@@ -86,7 +121,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The reader went away (for example `| head`): stop quietly, as other tools do.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
-    except (daily.DataError, OSError) as exc:
+    except (daily.DataError, rules_module.RulesError, OSError) as exc:
         print(f"bodybaseline: {exc}", file=sys.stderr)
         return 2
 

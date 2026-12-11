@@ -46,6 +46,24 @@ def test_synth_with_a_forced_scenario(tmp_path, capsys):
     assert "travel                2" in capsys.readouterr().out
 
 
+def test_baseline_shows_one_person(tmp_path, capsys):
+    out = tmp_path / "one"
+    main(["synth", "--people", "1", "--days", "60", "--out", str(out)])
+    capsys.readouterr()
+    args = ["baseline", str(out / "daily.csv"), "--metric", "resting_heart_rate", "--last", "5"]
+    assert main(args) == 0
+    text = capsys.readouterr().out
+    assert "p001, resting heart rate: last 5 days with data" in text
+    assert "scored" in text and "bpm" in text
+
+
+def test_baseline_needs_a_person_when_there_are_several(tmp_path, capsys):
+    out = tmp_path / "two"
+    main(["synth", "--people", "2", "--days", "30", "--out", str(out)])
+    assert main(["baseline", str(out / "daily.csv"), "--metric", "steps"]) == 2
+    assert "choose one with --person" in capsys.readouterr().err
+
+
 def test_check_reports_bad_data(tmp_path, capsys):
     path = tmp_path / "daily.csv"
     path.write_text("person_id,day\n")

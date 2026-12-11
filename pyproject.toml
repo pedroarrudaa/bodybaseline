@@ -22,7 +22,7 @@ bodybaseline = "bodybaseline.cli:main"
 include = ["bodybaseline*"]
 
 [tool.setuptools.package-data]
-bodybaseline = ["rules/*.toml"]
+"bodybaseline.rules" = ["*.toml"]
 
 [tool.ruff]
 line-length = 100

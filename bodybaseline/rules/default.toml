@@ -1,0 +1,37 @@
+# Detection rules. Every threshold the code uses is in this file, so it can be reviewed and
+# versioned with the results it produced. These are engineering defaults measured on synthetic
+# people (see README), not clinical thresholds.
+version = 1
+
+[baseline]
+# Calendar days of history before the day being scored.
+window_days = 28
+# Valid days needed in the window before a baseline is trusted.
+min_history_days = 14
+# Days, starting with the day of a time-zone change, that neither feed the baseline nor raise
+# findings. 0 turns this off.
+travel_washout_days = 3
+# A new device starts a new baseline, because devices measure differently.
+device_reset = true
+
+# scale: "linear" for metrics that vary by a fixed amount, "log" for metrics that vary in
+#   proportion (HRV, steps).
+# spread_floor: the smallest spread used, in the metric's unit for linear scales and in log
+#   units (about a relative change) for log scales. It stops a very steady person from being
+#   flagged for a change too small to matter.
+
+[metrics.resting_heart_rate]
+scale = "linear"
+spread_floor = 1.0
+
+[metrics.hrv_rmssd]
+scale = "log"
+spread_floor = 0.05
+
+[metrics.sleep_duration]
+scale = "linear"
+spread_floor = 15.0
+
+[metrics.steps]
+scale = "log"
+spread_floor = 0.08

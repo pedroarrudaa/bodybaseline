@@ -12,7 +12,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - A seeded generator: each person has their own usual levels, a weekly rhythm and day-to-day noise.
   - Scenarios injected with known start and end: accumulated sleep debt, training overload (resting heart rate up, heart-rate variability down), the start of an illness, travel across time zones, a device swap with a measurement offset, runs of missing days.
   - The truth for each person is written next to their data as JSON.
-- [ ] **Personal baselines.**
+- [x] **Personal baselines.**
   - A rolling, robust estimate of each metric's usual level and spread (median and median absolute deviation), with a minimum history before it is trusted.
   - Days marked as artefacts (gaps, travel, the first days on a new device) do not feed the baseline. A device swap starts a new baseline.
 - [ ] **Findings.**
