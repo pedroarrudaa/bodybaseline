@@ -431,13 +431,34 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
   The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.3 s. The demo replays a recording shipped with the package, which has no marks, so its row is matched by its prompt.
 
   It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
+- **Keeping only the last days.** How long to keep data is the product's decision; `bodybaseline prune` applies it. Daily rows from before the first day kept go. The advice JSON, the report and `findings --json` are pictures of one moment, so a file that holds an earlier day is deleted whole, to be made again from the data kept. Consent events, subjects maps and receipts hold no health value and stay; `erase` removes a person from them.
+
+  ```console
+  $ bodybaseline prune bodybaseline-demo --keep-days 30 --today 2026-02-25 --receipt pruning-2026-02-25.json
+  keeping 30 days up to 2026-02-25: anything about a day before 2026-01-27 goes
+  6 files, 6 recognised
+    model recording  bodybaseline-demo/advice-demo.jsonl  1 row with no date
+    advice           bodybaseline-demo/advice.json        kept: nothing before 2026-01-27
+    consent          bodybaseline-demo/consent.json       kept: the record of what was allowed (erase removes a person's events)
+    daily data       bodybaseline-demo/daily.csv          85 rows removed
+    report           bodybaseline-demo/report.html        file deleted
+    synthetic truth  bodybaseline-demo/truth.json         kept: synthetic, it says how the data was made
+  read again: no day before 2026-01-27 is left in the files that give days
+  read again: bodybaseline-demo/advice-demo.jsonl holds 1 record that cannot be dated
+  complete: no (1 file holds records that cannot be dated, which could be older; delete them to be sure)
+  wrote pruning-2026-02-25.json
+  ```
+
+  The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.14 s. `--today` is there because the demo data ends on 2026-02-25; without it, `prune` counts back from today. The report went because it showed every day from 2026-01-05.
+
+  As with `erase`, it says complete only when it can prove it: a model recording has no dates, so its rows could be older, and the answer is no, with exit code 1. The receipt gives counts and SHA-256 hashes, never a value, and not the day anyone's data or findings began. [docs/privacy.md](docs/privacy.md#keeping-only-the-last-days) has the details.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is nearly done: a map of the data, no health values in diagnostics, consent checked before every model call, and erasure of one person with a receipt. A retention limit comes next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is nearly done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days. Measuring how many days of history the advice needs comes next.
 
 ## Development
 

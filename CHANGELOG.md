@@ -50,6 +50,12 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - Every file is read again afterwards. The receipt gives, for each file, what was removed and what is left, with a SHA-256 before and after, and no health value.
   - The erasure is called complete, with exit code 0, only when every file was recognised, changed and found clear. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it incomplete, with exit code 1.
   - `--dry-run` shows what would be removed and changes nothing.
+- `bodybaseline prune PATH... --keep-days N --receipt FILE` keeps only the last `N` days, today included (`--today` counts back from another day).
+  - Daily rows from before the first day kept are removed; the rows kept stay as they were.
+  - The advice JSON, `findings --json` and the report are deleted whole when they hold an earlier day.
+  - Consent events, subjects maps and receipts are kept; `erase` removes a person from them.
+  - As in `erase`: everything is read before anything changes, each file is rewritten in one step, every file is read again, and `--dry-run` changes nothing. The pruning is complete, with exit code 0, only when nothing earlier and nothing that cannot be dated is left. Model recordings have no dates, so a recording with rows keeps it incomplete.
+  - The receipt (`schema: bodybaseline.retention/1`) gives counts and SHA-256 hashes, with no health value and not the day anyone's data or findings began.
 - Model recordings name people by a random mark.
   - A call that `advise` makes for a person is recorded with that person's mark: 32 random hex characters, not derived from the id. The map from marks to people is a separate file, `NAME.subjects.json` next to the recording or `--subjects FILE`, created readable by its owner only.
   - `erase` recognises the map. It removes the person's rows by their mark and their entry from the map, and keeps rows marked as someone else's. With the map, a recording can be erased without the person's daily data.
@@ -57,7 +63,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ### Changed
 
-- The advice JSON carries `schema: bodybaseline.advice/1` and the findings JSON `schema: bodybaseline.findings/1`, and the report names its person in a `meta` tag, so that each can be recognised.
+- The advice JSON carries `schema: bodybaseline.advice/1` and the findings JSON `schema: bodybaseline.findings/1`, and the report names its person in a `meta` tag, so that each can be recognised. The report also gives the first day it shows (`bodybaseline-data-from`), so that it can be dated.
 - Error messages and the advice note no longer carry health values.
   - A data error names the file, the line or record, the field and what was expected, and never repeats what a cell holds. A duplicate row is named by its line and the line it repeats.
   - A failed model call gives the HTTP status and error type, or the exit code of `claude -p`, but not the text that came back.

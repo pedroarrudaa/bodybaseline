@@ -21,6 +21,7 @@ Health values appear in what a command is asked to produce. That is the point of
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
+| `prune`, printed, and its receipt | no | the number of days kept and the first day kept, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `synth`, `demo`, `eval`, `advice-eval` | synthetic only | `eval` and `advice-eval` need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
 
 ## Where they never appear
@@ -97,7 +98,7 @@ From code, pass the person's events as `consent.Event` objects: `advice.advise(.
   - model recordings and their subjects maps;
   - the truth file of synthetic people.
 
-  It also recognises a receipt of an earlier erasure, which it keeps. It knows each one by its columns, its `schema` field, or the `generator` tag of the report.
+  It also recognises the receipt of an earlier `erase` or `prune`, which it keeps. It knows each one by its columns, its `schema` field, or the `generator` tag of the report.
 - **Only that person.** It removes the person's rows, events or entries and leaves everyone else's as they were. The CSV lines of other people stay the same, byte for byte. The advice JSON and the report are about one person, so a file of theirs is deleted.
 - **Nothing passed over in silence.** A file it does not recognise, such as a note or a copy in another format, is listed as not checked and left alone.
 - **Everything read before anything changes.** A model recording holds no person id. A row with a random mark is matched through the subjects maps given: the person's rows go, and rows with someone else's mark stay. A row with no mark, or with a mark that no map given explains, is matched by rebuilding the person's prompts from their daily data: from each daily file alone, and from all of them together. Then every change is made, the person's entry in the map included. Each file is rewritten in one step, keeping its permissions, so a crash leaves the old file or the new one, never half of each. A file that cannot be changed does not stop the others.
@@ -119,6 +120,33 @@ What it cannot reach:
 - what was already sent to a model provider, which falls under the provider's terms.
 
 Deleting a file also does not wipe the disk blocks it used; encryption at rest is what keeps those unreadable.
+
+## Keeping only the last days
+
+How long to keep health data is the product's decision. `bodybaseline prune PATH... --keep-days N --receipt FILE` applies it to the files and folders given. It keeps `N` days up to today, today included, and removes what is about an earlier day. `--today DATE` counts back from another day, for tests and synthetic data.
+
+| File | What happens |
+|---|---|
+| Daily data (CSV or JSON) | Rows from before the first day kept are removed. The rows kept stay as they were, byte for byte. A row whose day cannot be read is kept and named, and the pruning is not complete. |
+| The advice JSON, `findings --json`, the report | These are pictures of one moment, made again from the data kept. A file that holds any earlier day is deleted whole. The JSON files are dated by every `day`, `start`, `end`, `confirmed_on` and `as_of` in them. The report is dated by its `bodybaseline-data-from` tag, the first day it shows; a report without the tag cannot be dated. |
+| Model recordings | Rows have no date. They are kept, and the pruning is not complete: delete the recording to be sure. |
+| Consent events, subjects maps, receipts of `erase` and `prune` | Kept as they are. They hold no health value and are the record of what was allowed and done. `erase` removes a person from them. |
+| The truth file of synthetic people | Kept: it is synthetic, and says how the data was made. |
+
+The rest works as in `erase`:
+
+- every file is read before anything changes;
+- each change is written in one step and keeps the file's permissions;
+- every file is read again afterwards;
+- `--dry-run` counts and changes nothing.
+
+The receipt says complete, and the command exits with 0, only when every file was recognised, changed where needed, and read again with no earlier day and nothing that cannot be dated. It holds counts and hashes. It does not hold the day anyone's data or findings began.
+
+Because a report shows every day of the person's history, a report kept on disk is deleted by the next `prune` that cuts into that history. Make reports when they are needed rather than keeping them.
+
+How many days to keep is not yet measured here. The baseline of a day uses the 28 days before it, and a finding in the last 14 days needs the days before it to be scored. With fewer days kept, a person can look like a new user with too little history, so the advice may find less. Measuring this on synthetic people is the next step.
+
+What it cannot reach is the same as for `erase`: backups, copies elsewhere, the product's own stores and logs, and what was already sent to a model provider.
 
 ## Logs from the libraries bodybaseline calls
 
@@ -142,6 +170,7 @@ Error trackers that record the local variables of each stack frame would record 
 bodybaseline reads and writes files and keeps nothing else. A product that runs it on real people owns:
 
 - **Storage.** Encrypt every output in the first table at rest, limit who can read it, and treat backups the same way.
+- **Retention everywhere else.** Run `prune` on bodybaseline's files on a schedule, and apply the same limit to the product's own stores, Open Wearables included, and to backups.
 - **Erasure everywhere else.** Backups, copies, the product's own stores and logs, and a request to the model provider where its terms allow one. Keep the receipts.
 - **Asking for consent.** The wording, the versions of that text, and where the events are kept. bodybaseline checks the events; it does not ask the person.
 - **The model provider.** Before real data goes to `--backend api`, have an agreement with the provider that covers health data, and check how long the provider keeps requests. `--backend claude-cli` runs on a personal Claude subscription and is meant for development on synthetic data.

@@ -186,7 +186,7 @@ def test_an_earlier_receipt_is_kept(store, tmp_path):
     assert run(["erase", "p001", store, "--receipt", first])[0] == 0
     kept = sha(first)
     code, out, _ = run(["erase", "p002", store, "--receipt", tmp_path / "receipt-2.json"])
-    assert code == 0 and "kept: a receipt of an earlier erasure" in out
+    assert code == 0 and "kept: a receipt" in out
     assert sha(first) == kept
 
 

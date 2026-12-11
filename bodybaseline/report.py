@@ -819,6 +819,7 @@ def render(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="bodybaseline">
 <meta name="bodybaseline-person" content="{_e(advice.person_id)}">
+<meta name="bodybaseline-data-from" content="{start.isoformat()}">
 <title>{_e(title)}: bodybaseline</title>
 <style>{STYLE}</style>
 </head>

@@ -30,7 +30,7 @@ import io
 import json
 import os
 import shutil
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -45,6 +45,8 @@ from bodybaseline.rules import Rules
 from bodybaseline.safety import SafetyRules
 
 SCHEMA = "bodybaseline.erasure/1"
+RETENTION_SCHEMA = "bodybaseline.retention/1"
+RECEIPTS = (SCHEMA, RETENTION_SCHEMA)
 
 DAILY = "daily data"
 CONSENT = "consent"
@@ -174,7 +176,7 @@ def result(item: Item) -> str:
     if item.error:
         return item.error
     if item.kind == RECEIPT:
-        return "kept: a receipt of an earlier erasure"
+        return "kept: a receipt"
     if item.kind == RECORDING and not item.found:
         return "no row matched"
     if item.kind == EMPTY or not item.found:
@@ -251,7 +253,7 @@ def classify(path: Path) -> tuple[str | None, str, str]:
                 return kind, unit, ""
             if schema == PAYLOAD_SCHEMA:
                 return ADVICE, "file", ""
-            if schema == SCHEMA:
+            if schema in RECEIPTS:
                 return RECEIPT, "", ""
             generator = document.get("generator") if isinstance(document, dict) else None
             if isinstance(generator, dict) and generator.get("name") == "bodybaseline.synth":
@@ -317,21 +319,27 @@ def _replace(path: Path, text: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def rewrite_csv(path: Path, drop: Callable[[dict[str, str]], bool]) -> None:
+    """Write the CSV again without the rows `drop` picks, keeping the header, the other rows as
+    they were and the line ending."""
+    raw = path.read_bytes()
+    ending = "\r\n" if b"\r\n" in raw else "\n"
+    reader = csv.reader(io.StringIO(raw.decode("utf-8"), newline=""))
+    header = next(reader)
+    names = [h.strip() for h in header]
+    rows = [r for r in reader if not drop(dict(zip(names, r, strict=False)))]
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator=ending)
+    writer.writerow(header)
+    writer.writerows(rows)
+    _replace(path, buffer.getvalue())
+
+
 def remove(path: Path, kind: str, person_id: str, match: Match) -> None:
     if kind in WHOLE_FILE:
         path.unlink()
     elif kind == DAILY and path.suffix.lower() == ".csv":
-        raw = path.read_bytes()
-        ending = "\r\n" if b"\r\n" in raw else "\n"
-        reader = csv.reader(io.StringIO(raw.decode("utf-8"), newline=""))
-        header = next(reader)
-        at = [h.strip() for h in header].index("person_id")
-        rows = [r for r in reader if not (len(r) > at and r[at].strip() == person_id)]
-        buffer = io.StringIO()
-        writer = csv.writer(buffer, lineterminator=ending)
-        writer.writerow(header)
-        writer.writerows(rows)
-        _replace(path, buffer.getvalue())
+        rewrite_csv(path, lambda row: _theirs(row, person_id))
     elif kind in JSON_LISTS:
         document = _json(path)
         items = _list(document, kind)

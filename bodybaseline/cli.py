@@ -23,6 +23,7 @@ from bodybaseline import (
     llm,
     openwearables,
     report,
+    retention,
     safety,
     synth,
 )
@@ -502,6 +503,69 @@ def _erase(args: argparse.Namespace) -> int:
     return 0 if done.complete else 1
 
 
+def _table(rows: list[tuple[str, Path, str]]) -> None:
+    kinds = max((len(kind) for kind, _, _ in rows), default=0)
+    width = max((len(str(path)) for _, path, _ in rows), default=0)
+    for kind, path, text in rows:
+        print(f"  {kind:<{kinds}}  {str(path):<{width}}  {text}")
+
+
+def _prune(args: argparse.Namespace) -> int:
+    if not args.dry_run and not args.receipt:
+        raise daily.DataError("--receipt is needed, so that the pruning leaves a record")
+    if args.keep_days < 1:
+        raise daily.DataError("--keep-days must be 1 or more")
+    today = args.today or date.today()
+    done = retention.prune(args.paths, args.keep_days, today, dry_run=args.dry_run)
+    first = done.first_kept
+    checked = [i for i in done.items if i.checked]
+    days = f"{args.keep_days} day{'s' if args.keep_days != 1 else ''}"
+    print(f"keeping {days} up to {today}: anything about a day before {first} goes")
+    print(f"{len(done.items)} files, {len(checked)} recognised")
+    rows = []
+    for item in done.items:
+        text = retention.result(item, first)
+        if item.kind is None:
+            rows.append(("not checked", item.path, item.reason))
+            continue
+        if args.dry_run and item.found:
+            text = text.replace("deleted", "to delete").replace("removed", "would be removed")
+        rows.append((item.kind, item.path, text))
+    _table(rows)
+    if args.dry_run:
+        print(f"dry run: {done.found} records from before {first} found; nothing was changed")
+        return 0
+
+    for item in checked:
+        if item.error:
+            print(f"error: {item.path} {item.error}")
+    older = [i for i in checked if i.left]
+    if not older:
+        print(f"read again: no day before {first} is left in the files that give days")
+    for item in older:
+        print(f"read again: {item.path} still holds days before {first}")
+    undated = [i for i in checked if i.undated and i.kind not in retention.KEPT]
+    for item in undated:
+        records = f"{item.undated} record{'s' if item.undated != 1 else ''}"
+        print(f"read again: {item.path} holds {records} that cannot be dated")
+    reasons = []
+    failed = sum(bool(i.error) for i in checked)
+    if failed:
+        reasons.append(f"{failed} file{'s' if failed != 1 else ''} could not be changed")
+    if len(checked) < len(done.items):
+        missed = len(done.items) - len(checked)
+        reasons.append(f"{missed} file{'s' if missed != 1 else ''} not checked")
+    if undated:
+        reasons.append(
+            f"{len(undated)} file{'s hold' if len(undated) != 1 else ' holds'} records that "
+            "cannot be dated, which could be older; delete them to be sure"
+        )
+    print(f"complete: {'yes' if done.complete else 'no (' + '; '.join(reasons) + ')'}")
+    retention.write_receipt(done, args.receipt)
+    print(f"wrote {args.receipt}")
+    return 0 if done.complete else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bodybaseline",
@@ -549,6 +613,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--safety", help="safety rules used to match recorded prompts; default: shipped"
     )
     wipe.set_defaults(run=_erase)
+
+    trim = commands.add_parser(
+        "prune",
+        help="keep only the last days in bodybaseline's files, and write a receipt",
+    )
+    trim.add_argument("paths", nargs="+", help="files and folders to prune")
+    trim.add_argument(
+        "--keep-days", type=int, required=True, help="how many days to keep, today included"
+    )
+    trim.add_argument(
+        "--today",
+        type=date.fromisoformat,
+        help="the day to count back from (YYYY-MM-DD); default: today on this machine",
+    )
+    trim.add_argument("--receipt", help="the receipt to write (JSON); needed unless --dry-run")
+    trim.add_argument(
+        "--dry-run", action="store_true", help="show what would be removed, and change nothing"
+    )
+    trim.set_defaults(run=_prune)
 
     check = commands.add_parser("check", help="read a daily metrics file and summarise it")
     check.add_argument("file", help="a .csv or .json file of daily metrics")
