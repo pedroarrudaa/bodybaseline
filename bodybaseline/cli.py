@@ -14,6 +14,7 @@ from pathlib import Path
 from bodybaseline import (
     advice,
     advice_eval,
+    consent,
     daily,
     demo,
     display,
@@ -56,6 +57,17 @@ def _model_options(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--replay", help="answer from a recording instead of calling a model")
 
 
+def _consent_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--consent",
+        help="the consent events (JSON); a model is asked only with a consent in force",
+    )
+
+
+def _consent(args: argparse.Namespace) -> list[consent.Event]:
+    return consent.read(args.consent) if args.consent else []
+
+
 def _backend(args: argparse.Namespace) -> llm.Backend | None:
     if args.replay:
         if args.backend or args.record:
@@ -78,11 +90,15 @@ def _advise(args: argparse.Namespace) -> int:
     safety_rules = safety.load(args.safety)
     person_id, metrics = _person(daily.read(args.file), args.person)
     analysis = analyse_person(person_id, metrics, rules)
-    result = advice.advise(analysis, rules, safety_rules, _backend(args), args.as_of)
+    backend = _backend(args)
+    result = advice.advise(analysis, rules, safety_rules, backend, args.as_of, _consent(args))
     print(f"{person_id}, advice as of {result.as_of}: {result.kind}")
     print(f"  findings considered: {', '.join(f.id for f in result.findings) or 'none'}")
     for flag in result.red_flags:
         print(f"  RED FLAG {flag.rule.id}, {flag.start} to {flag.end}")
+    if result.consent:
+        given = result.consent
+        print(f"  consent: given {given.at.isoformat()}, text {given.text_version}")
     if result.model_called:
         print(
             f"  model {result.model}: {result.input_tokens:,} input and "
@@ -95,7 +111,8 @@ def _advise(args: argparse.Namespace) -> int:
     else:
         print(result.text)
     if result.note:
-        print(f"\nnote: {result.note}")
+        hint = " (give the consent events with --consent)" if not args.consent else ""
+        print(f"\nnote: {result.note}{hint if result.note == advice.NO_CONSENT else ''}")
     if result.dropped:
         print(f"\nremoved by the checks ({len(result.dropped)}):")
         for dropped in result.dropped:
@@ -290,7 +307,8 @@ def _report(args: argparse.Namespace) -> int:
     safety_rules = safety.load(args.safety)
     if args.window < 7:
         raise daily.DataError("--window must be at least 7 days")
-    shown = advice.advise(analysis, rules, safety_rules, _backend(args), args.as_of)
+    backend = _backend(args)
+    shown = advice.advise(analysis, rules, safety_rules, backend, args.as_of, _consent(args))
     page = report.render(
         analysis, metrics, rules, safety_rules, shown, truth, window_days=args.window
     )
@@ -309,6 +327,7 @@ def _synth(args: argparse.Namespace) -> int:
     else:
         people = synth.generate_cohort(args.people, args.seed, args.days)
     data_path, truth_path = synth.write_cohort(people, args.out, args.seed)
+    consent_path = data_path.parent / synth.CONSENT_FILE
     values = sum(len(p.observations) for p in people)
     print(f"{len(people)} synthetic people, {args.days} days, seed {args.seed}: {values} values")
     counts = synth.summary(people)
@@ -322,7 +341,7 @@ def _synth(args: argparse.Namespace) -> int:
         else:
             role = "should not raise a finding"
         print(f"  {kind:<28} {counts[kind]:>4}  ({role})")
-    print(f"wrote {data_path} and {truth_path}")
+    print(f"wrote {data_path}, {truth_path} and {consent_path} (consent marked synthetic)")
     return 0
 
 
@@ -343,6 +362,12 @@ def _demo(args: argparse.Namespace) -> int:
     print("bodybaseline demo: one synthetic person, with no network and no API key\n")
     print(f"1. Data      {shown.person_id}, {result.values:,} values on {days} days: {result.data}")
     print(f"             known scenarios, in {result.truth.name}: {known}")
+    if shown.consent:
+        given = shown.consent
+        print(
+            f"             consent, in {result.consent.name}: given {given.at.date()}, "
+            f"marked {given.text_version}"
+        )
     lookback = safety.load().lookback_days
     print(
         f"2. Findings  on {shown.as_of}, {len(shown.findings)} in the last {lookback} days: {found}"
@@ -358,7 +383,7 @@ def _demo(args: argparse.Namespace) -> int:
         print(
             "\nnote: the recorded answer did not match this data, so the report shows the fallback"
         )
-    replay = f"--as-of {shown.as_of} --replay {result.recording}"
+    replay = f"--as-of {shown.as_of} --replay {result.recording} --consent {result.consent}"
     print("\nEach step by hand:")
     print(f"  bodybaseline findings {result.data} --evidence")
     print(f"  bodybaseline advise {result.data} {replay}")
@@ -521,6 +546,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"days shown in the charts, ending on the report date (default {report.WINDOW_DAYS})",
     )
     _model_options(page)
+    _consent_option(page)
     page.set_defaults(run=_report)
 
     tell = commands.add_parser("advise", help="advice for one person, checked against the rules")
@@ -533,6 +559,7 @@ def build_parser() -> argparse.ArgumentParser:
     tell.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     tell.add_argument("--json", help="also write the advice and its checks to this JSON file")
     _model_options(tell)
+    _consent_option(tell)
     tell.set_defaults(run=_advise)
     return parser
 
@@ -554,6 +581,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rules_module.RulesError,
         safety.SafetyError,
         llm.BackendError,
+        consent.ConsentError,
         openwearables.OpenWearablesError,
         OSError,
     ) as exc:

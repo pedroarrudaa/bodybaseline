@@ -36,6 +36,7 @@ bodybaseline demo: one synthetic person, with no network and no API key
 
 1. Data      p001, 694 values on 180 days: bodybaseline-demo/daily.csv
              known scenarios, in truth.json: illness onset 2026-02-21 to 2026-02-25, device swap 2026-05-05 to 2026-06-01
+             consent, in consent.json: given 2026-01-05, marked synthetic
 2. Findings  on 2026-02-25, 2 in the last 14 days: steps_low@2026-02-21, recovery_strain@2026-02-23
 3. Decision  advice, from the answer claude-opus-5 gave once and that is replayed here; the checks kept 4 of 4 sentences
 4. Report    bodybaseline-demo/report.html (opened in your browser)
@@ -43,12 +44,12 @@ bodybaseline demo: one synthetic person, with no network and no API key
 
 Each step by hand:
   bodybaseline findings bodybaseline-demo/daily.csv --evidence
-  bodybaseline advise bodybaseline-demo/daily.csv --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl
-  bodybaseline report bodybaseline-demo/daily.csv --truth bodybaseline-demo/truth.json --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl --out bodybaseline-demo/report.html
+  bodybaseline advise bodybaseline-demo/daily.csv --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl --consent bodybaseline-demo/consent.json
+  bodybaseline report bodybaseline-demo/daily.csv --truth bodybaseline-demo/truth.json --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl --consent bodybaseline-demo/consent.json --out bodybaseline-demo/report.html
 ```
 
-- **What it writes,** all in `bodybaseline-demo/`: the person's data and the scenarios it was generated with, the recorded answer, the JSON a product would receive, and the [report](#report). `--out` picks another folder, and `--no-open` leaves the browser closed.
-- **The run above:** 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.6 s. The same command also ran from a wheel installed in a clean environment, with no copy of this repository and without the `anthropic` package.
+- **What it writes,** all in `bodybaseline-demo/`: the person's data, the scenarios it was generated with, a consent marked synthetic (see [Privacy](#privacy)), the recorded answer, the JSON a product would receive, and the [report](#report). `--out` picks another folder, and `--no-open` leaves the browser closed.
+- **The run above:** 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.3 s. It ran with `BROWSER=true`, so the time leaves out opening the browser. The same command also ran from a wheel installed in a clean environment, with no copy of this repository and without the `anthropic` package.
 
 ![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](docs/img/report-demo.png)
 
@@ -130,17 +131,20 @@ bodybaseline is a Python library; the commands are a thin layer over it. A produ
 ```python
 from datetime import date
 
-from bodybaseline import advice, daily, llm, rules, safety
+from bodybaseline import advice, consent, daily, llm, rules, safety
 from bodybaseline.findings import analyse
 
 observations = daily.read("data/synthetic/demo/daily.csv")  # or your own daily.Observation list
 thresholds, safety_rules = rules.load(), safety.load()  # the shipped files, or your own paths
 (person,) = analyse(observations, thresholds)  # one analysis per person in the data
+events = consent.read("data/synthetic/demo/consent.json")  # or the person's consent.Event list
 
 backend = llm.ReplayBackend(
     "bodybaseline/recordings/advice-demo.jsonl"
 )  # or llm.AnthropicBackend()
-result = advice.advise(person, thresholds, safety_rules, backend, as_of=date(2026, 2, 25))
+result = advice.advise(
+    person, thresholds, safety_rules, backend, as_of=date(2026, 2, 25), consent=events
+)
 
 payload = result.as_dict()  # plain data, ready for json.dumps: what to show and why
 print(payload["kind"])
@@ -153,6 +157,7 @@ The data is the demo person from [Synthetic people](#synthetic-people), and the 
 - **Input.** `daily.read` reads the [daily format](#daily-data). A product with its own store builds `daily.Observation` objects instead; one from Open Wearables can use `bodybaseline fetch`.
 - **Rules.** The thresholds and the safety rules are files, and `load` takes your own path. The shipped safety file holds placeholders, to be replaced by one a health professional owns.
 - **Model.** `llm.AnthropicBackend()` calls Claude through the API, `llm.ClaudeCliBackend()` through `claude -p`, and `llm.ReplayBackend(path)` replays recorded answers. With `None`, no model is called: escalation and "no recent finding" work the same, and any other case gets the fallback.
+- **Consent.** The product records each person's answer as a `consent.Event`: given, with the version of the text they agreed to, or withdrawn. `advise` asks a model only if the person's latest event at the moment of the call is a consent given for `model_advice`; otherwise the person gets the fallback, and nothing is sent. The demo person's `consent.json` is marked synthetic.
 
 What `result.as_dict()` holds:
 
@@ -165,6 +170,7 @@ What `result.as_dict()` holds:
 | `red_flags` | For `escalation`: each rule met, with its days, its values and the source of the rule. |
 | `dropped`, `violations`, `note` | What the checks removed and why, for an audit trail, not for the person. `note` says why the answer fell back and never holds a health value, so it can go in an ordinary log. The removed sentences can repeat numbers from the findings: keep them with the person's data. |
 | `model`, `input_tokens`, `output_tokens`, `seconds` | The model call, if any, and its size and time. |
+| `consent` | For a model call: when the person gave the consent it relied on (`given_at`) and the version of the text they agreed to (`text_version`). Empty when no model was asked. |
 
 `person_id` and `as_of` say whose answer it is and for which day. `analyse` also returns every scored day (`person.scored`), for products that draw their own charts.
 
@@ -179,7 +185,7 @@ Everything is measured on synthetic people, because only then is the truth known
 bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/cohort
 ```
 
-This writes `daily.csv` and `truth.json` side by side. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](docs/synthetic-people.md).
+This writes `daily.csv` and `truth.json` side by side, and `consent.json`: synthetic people cannot consent, so each gets a consent marked synthetic that lets the model commands run. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](docs/synthetic-people.md).
 
 ## Personal baselines
 
@@ -286,20 +292,22 @@ check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You ma
 
 - **A red flag is present:** the fixed escalation message. No model is asked.
 - **No recent finding:** the fixed "no lasting change" message. No model is asked.
-- **Recent findings:** the model returns sentences, each with the ids of the findings it relies on. Code then checks them:
+- **Recent findings, but no consent in force:** the fallback below, and no model is asked. See [Privacy](#privacy).
+- **Recent findings and the person's consent:** the model returns sentences, each with the ids of the findings it relies on. Code then checks them:
   - **Forbidden content** (diagnosis, medication, dosage, reassurance) in any sentence replaces the whole answer.
   - **Unsupported sentences are removed:** one that cites no finding, cites an unknown finding, or uses a number that is not in the findings it cites. So there are no invented targets such as "aim for 8 hours".
   - **The sentence limit** from the safety file applies.
-- **Anything else** (no model, a failed call, an answer that is not valid JSON, nothing left after the checks): the fixed fallback message, then the plain finding summaries.
+- **Anything else** (no model, no consent, a failed call, an answer that is not valid JSON, nothing left after the checks): the fixed fallback message, then the plain finding summaries.
 
 The model sees each finding's id, metrics, summary, and whether it is still ongoing. It never sees the person's id, the daily values or the date. So the prompt stays the same for as long as the findings do, and a product can reuse the answer instead of calling the model again.
 
 The answer below was recorded once and replays offline:
 
 ```console
-$ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl
+$ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl --consent data/synthetic/demo/consent.json
 p001, advice as of 2026-02-25: advice
   findings considered: steps_low@2026-02-21, recovery_strain@2026-02-23
+  consent: given 2026-01-05T00:00:00+00:00, text synthetic
   model claude-opus-5: 3,552 input and 1,125 output tokens, 15.0 s
 
 Your steps were below your usual range on 3 days between 2026-02-21 and 2026-02-23, at 2,441 steps on average against a usual 5,690 steps (57 % lower), and that stretch has now ended.  [steps_low@2026-02-21]
@@ -328,6 +336,7 @@ Some of your recent readings are outside the range this tool comments on. Please
 - `--backend claude-cli` runs `claude -p` on a Claude subscription. The default model is `claude-opus-5`, because the CLI does not accept the 5.5 id.
 - `--record FILE` appends every call to a JSON-lines file.
 - `--replay FILE` answers from that file, with no network and no key.
+- `--consent FILE` gives the consent events. Without a consent in force, none of the above is asked, a recording included.
 
 **Limits:**
 
@@ -379,7 +388,8 @@ How to read it:
 
 ```bash
 bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json \
-  --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl --out data/reports/demo.html
+  --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl \
+  --consent data/synthetic/demo/consent.json --out data/reports/demo.html
 ```
 
 - **Only what was known that day.** The page uses the data up to `--as-of` (default: the last day with data), as the advice does. Later days are not drawn.
@@ -390,13 +400,14 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 - **What the app receives:** the same decision as JSON, as in [Use it from your code](#use-it-from-your-code).
 - **Synthetic data:** `--truth` adds the injected scenarios under each chart, so the findings can be checked against what really happened.
 
-The model options are the same as for `advise`. Without one, a red flag and "no recent finding" show as they would in a product, and recent findings show the fallback.
+The model and consent options are the same as for `advise`. Without one, a red flag and "no recent finding" show as they would in a product, and recent findings show the fallback.
 
 ## Privacy
 
 bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself.
 
 - **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
+- **Consent before any model call.** The product records each person's answer as an event: consent given, with the version of the text they agreed to, or withdrawn. Right before a model call, bodybaseline takes the person's latest event at that moment; unless it is a consent given, no model is asked and the person gets the fallback. The check is made at the call, not on the date of the advice, so a person who withdrew is not sent to a model again, even for an earlier day. The advice JSON names the consent each call relied on.
 - **What a model sees:** the recent findings, each with its id, metrics, status and summary. It does not see the person id, the date of the advice or the daily values.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
@@ -404,7 +415,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy has started with a map of the data and no health values in diagnostics. Consent, erasure and retention come next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy has started: a map of the data, no health values in diagnostics, and consent checked before every model call. Erasure and retention come next.
 
 ## Development
 

@@ -38,6 +38,12 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - README section "Use it from your code": how a product calls bodybaseline for one person and day, and every field of what it gets back. A test runs the example as written.
 - [docs/privacy.md](docs/privacy.md), a map of the data: what each command writes, what leaves the machine, what the Anthropic SDK logs, and what a product still has to do itself.
 - `tests/test_privacy.py` plants a marker value in broken data files, failing model calls and failing Open Wearables responses. It checks that the marker never reaches stderr, a log record at any level, or the advice note.
+- Consent before every model call (`bodybaseline/consent.py`).
+  - A product keeps each person's answers as events: consent given for `model_advice`, with the version of the text, or withdrawn. `advise(..., consent=events)` and `--consent FILE` on `advise` and `report` take them.
+  - Right before a model call, the person's latest event at that moment decides. Without a consent in force, no model is asked, a recording included, and the person gets the fallback with the note `no consent in force for model advice`.
+  - The check is made at the call, not on the date of the advice, so a withdrawal also stops advice about earlier days.
+  - The advice JSON names the consent a model call relied on (`consent`: `given_at`, `text_version`), and the report shows it in the model step.
+  - `synth` and the demo write `consent.json` with a consent marked synthetic for each person; `advice-eval` uses the same. The replayed advice eval gives the same numbers as before.
 
 ### Changed
 

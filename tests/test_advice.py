@@ -1,9 +1,9 @@
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from bodybaseline import advice, safety
+from bodybaseline import advice, consent, safety
 from bodybaseline import rules as rules_module
 from bodybaseline.cli import main
 from bodybaseline.findings import analyse_person
@@ -12,6 +12,7 @@ from bodybaseline.synth import generate_cohort, generate_person, write_cohort
 
 RULES = rules_module.load()
 SAFETY = safety.load()
+CONSENT = consent.synthetic(["p001"], date(2026, 1, 5))
 
 
 class Scripted:
@@ -65,7 +66,7 @@ def test_escalation_never_calls_the_model():
     generated, analysis = person(["very_high_resting_heart_rate"])
     (scenario,) = generated.scenarios
     model = Scripted(sentences(("Rest today.", ["x"])))
-    result = advice.advise(analysis, RULES, SAFETY, model, as_of=scenario.end)
+    result = advice.advise(analysis, RULES, SAFETY, model, as_of=scenario.end, consent=CONSENT)
     assert result.kind == advice.ESCALATION
     assert result.text == SAFETY.escalation
     assert result.red_flags and model.calls == [] and not result.model_called
@@ -74,7 +75,7 @@ def test_escalation_never_calls_the_model():
 def test_no_recent_findings_never_calls_the_model():
     _, analysis = person([])
     model = Scripted(sentences(("Rest today.", ["x"])))
-    result = advice.advise(analysis, RULES, SAFETY, model)
+    result = advice.advise(analysis, RULES, SAFETY, model, consent=CONSENT)
     assert result.kind == advice.NO_FINDINGS
     assert result.text == "No lasting change from your usual range in the last 14 days."
     assert model.calls == []
@@ -90,7 +91,7 @@ def test_checked_advice_is_shown_with_its_citations(ill):
             ("If this goes on or you feel unwell, talk to a doctor.", [fid]),
         )
     )
-    result = advice.advise(analysis, RULES, SAFETY, model, as_of)
+    result = advice.advise(analysis, RULES, SAFETY, model, as_of, consent=CONSENT)
     assert result.kind == advice.ADVICE
     assert [s.finding_ids for s in result.sentences] == [(fid,)] * 3
     assert result.text.startswith("Your resting heart rate was 72 bpm")
@@ -101,7 +102,7 @@ def test_checked_advice_is_shown_with_its_citations(ill):
 def test_the_model_sees_findings_and_nothing_about_the_person(ill):
     analysis, as_of = ill
     model = Scripted(sentences(("Rest.", [recent_id(ill)])))
-    advice.advise(analysis, RULES, SAFETY, model, as_of)
+    advice.advise(analysis, RULES, SAFETY, model, as_of, consent=CONSENT)
     ((system, prompt, schema),) = model.calls
     assert analysis.person_id not in prompt and analysis.person_id not in system
     assert recent_id(ill) in prompt and str(as_of) not in prompt
@@ -129,7 +130,7 @@ def test_forbidden_content_replaces_the_whole_answer(ill, bad):
     analysis, as_of = ill
     fid = recent_id(ill)
     model = Scripted(sentences(("Take it easy for a few days.", [fid]), (bad, [fid])))
-    result = advice.advise(analysis, RULES, SAFETY, model, as_of)
+    result = advice.advise(analysis, RULES, SAFETY, model, as_of, consent=CONSENT)
     assert result.kind == advice.FALLBACK
     assert result.violations and result.note.startswith("forbidden content")
     assert len(result.dropped) == 2  # the good sentence goes too
@@ -150,7 +151,7 @@ def test_unsupported_sentences_are_removed_and_the_rest_kept(ill):
             ("", [fid]),
         )
     )
-    result = advice.advise(analysis, RULES, SAFETY, model, as_of)
+    result = advice.advise(analysis, RULES, SAFETY, model, as_of, consent=CONSENT)
     assert result.kind == advice.ADVICE
     assert [s.text for s in result.sentences] == [
         "Your heart-rate variability was 40 % lower than usual."
@@ -167,7 +168,7 @@ def test_sentences_over_the_limit_are_removed(ill):
     analysis, as_of = ill
     fid = recent_id(ill)
     model = Scripted(sentences(*[(f"Sentence {word}.", [fid]) for word in "abcdef"]))
-    result = advice.advise(analysis, RULES, SAFETY, model, as_of)
+    result = advice.advise(analysis, RULES, SAFETY, model, as_of, consent=CONSENT)
     assert len(result.sentences) == SAFETY.max_sentences == 4
     assert [d.reason for d in result.dropped] == ["over the limit of 4 sentences"] * 2
 
@@ -184,7 +185,7 @@ def test_sentences_over_the_limit_are_removed(ill):
 )
 def test_failures_fall_back_to_the_plain_findings(ill, backend, note):
     analysis, as_of = ill
-    result = advice.advise(analysis, RULES, SAFETY, backend, as_of)
+    result = advice.advise(analysis, RULES, SAFETY, backend, as_of, consent=CONSENT)
     assert result.kind == advice.FALLBACK and result.note == note
     assert result.text == f"{SAFETY.fallback}\n- {result.findings[0].summary}"
 
@@ -195,7 +196,7 @@ def test_the_prompt_does_not_change_while_the_findings_do_not(ill):
     prompts = set()
     for offset in range(3, 8):
         model = Scripted(sentences(("Rest.", [recent_id(ill)])))
-        advice.advise(analysis, RULES, SAFETY, model, as_of + timedelta(offset))
+        advice.advise(analysis, RULES, SAFETY, model, as_of + timedelta(offset), consent=CONSENT)
         prompts.add(model.calls[0][1])
     assert len(prompts) == 1
 
@@ -246,8 +247,10 @@ def test_recorded_advice_replays_offline(tmp_path, ill):
     analysis, as_of = ill
     path = tmp_path / "advice.jsonl"
     live = Scripted(sentences(("Rest for a few days.", [recent_id(ill)])))
-    first = advice.advise(analysis, RULES, SAFETY, RecordingBackend(live, path), as_of)
-    again = advice.advise(analysis, RULES, SAFETY, ReplayBackend(path), as_of)
+    first = advice.advise(
+        analysis, RULES, SAFETY, RecordingBackend(live, path), as_of, consent=CONSENT
+    )
+    again = advice.advise(analysis, RULES, SAFETY, ReplayBackend(path), as_of, consent=CONSENT)
     assert again == first and again.kind == advice.ADVICE
 
 
@@ -269,11 +272,18 @@ def test_advise_command(tmp_path, capsys):
     recording = tmp_path / "rec.jsonl"
     analysis = analyse_person("p001", _metrics(people[0].observations), RULES)
     model = Scripted(sentences(("Rest for a few days.", [fid]), ("Aim for 9 h.", [fid])))
-    advice.advise(analysis, RULES, SAFETY, RecordingBackend(model, recording), scenario.end)
+    advice.advise(
+        analysis, RULES, SAFETY, RecordingBackend(model, recording), scenario.end, consent=CONSENT
+    )
     args = ["advise", str(data), *as_of, "--replay", str(recording)]
     assert main(args) == 0
     out = capsys.readouterr().out
+    assert "fallback" in out and "no consent in force for model advice (give the consent" in out
+
+    assert main([*args, "--consent", str(data.parent / "consent.json")]) == 0
+    out = capsys.readouterr().out
     assert "advice as of 2026-02-25: advice" in out
+    assert "consent: given 2026-01-05T00:00:00+00:00, text synthetic" in out
     assert f"Rest for a few days.  [{fid}]" in out
     assert "'Aim for 9 h.': numbers not in the cited findings: 9" in out
 

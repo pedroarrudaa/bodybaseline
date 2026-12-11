@@ -1,7 +1,8 @@
 """`bodybaseline demo`: the whole pipeline on one synthetic person, with no network and no API key.
 
-It writes the person's data and truth, finds the changes, decides what to show on the last day of
-an illness scenario using an answer recorded once from a model, and writes the report. Every file
+It writes the person's data, truth and consent (marked synthetic), finds the changes, decides
+what to show on the last day of an illness scenario using an answer recorded once from a model,
+and writes the report. Every file
 lands in one folder, so each step can be run again by hand from there.
 """
 
@@ -13,7 +14,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
-from bodybaseline import advice, daily, report, safety, synth
+from bodybaseline import advice, consent, daily, report, safety, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.findings import analyse_person
 from bodybaseline.llm import ReplayBackend
@@ -31,6 +32,7 @@ class Demo:
     directory: Path
     data: Path
     truth: Path
+    consent: Path
     recording: Path
     payload: Path
     report: Path
@@ -51,10 +53,13 @@ def run(directory: str | Path) -> Demo:
     observations = daily.read(data)
     metrics = daily.group(observations)[PERSON]
     truth = synth.read_truth(truth_path)[PERSON]
+    consent_path = directory / synth.CONSENT_FILE
+    events = consent.read(consent_path)
     rules, safety_rules = rules_module.load(), safety.load()
     analysis = analyse_person(PERSON, metrics, rules)
     illness = next(s for s in truth.scenarios if s.kind == "illness_onset")
-    shown = advice.advise(analysis, rules, safety_rules, ReplayBackend(recording), illness.end)
+    backend = ReplayBackend(recording)
+    shown = advice.advise(analysis, rules, safety_rules, backend, illness.end, events)
 
     payload = directory / "advice.json"
     payload.write_text(json.dumps(shown.as_dict(), indent=1, ensure_ascii=False) + "\n", "utf-8")
@@ -64,6 +69,7 @@ def run(directory: str | Path) -> Demo:
         directory,
         data,
         truth_path,
+        consent_path,
         recording,
         payload,
         page,

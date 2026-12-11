@@ -120,9 +120,10 @@ def test_bad_data_is_named_by_place_not_by_content(tmp_path, diagnostics, comman
 
 @pytest.fixture(scope="module")
 def ill(tmp_path_factory):
-    """A synthetic person on the last day of an illness, when there is a finding to advise on."""
+    """A synthetic person on the last day of an illness, when there is a finding to advise on,
+    and the consent that lets a model be asked."""
     result = demo.run(tmp_path_factory.mktemp("demo"))
-    return result.data, result.advice.as_of
+    return result.data, result.advice.as_of, ["--consent", result.consent]
 
 
 def fake_claude(directory: Path, stdout: str, stderr: str = "", code: int = 0) -> Path:
@@ -158,15 +159,16 @@ CLI_FAILURES = {
 def test_a_failing_claude_cli_leaves_no_value_behind(
     tmp_path, monkeypatch, diagnostics, ill, failure, command
 ):
-    data, as_of = ill
+    data, as_of, consent = ill
     stdout, stderr, code = CLI_FAILURES[failure]
     monkeypatch.setenv("PATH", f"{fake_claude(tmp_path, stdout, stderr, code)}:/usr/bin:/bin")
     written = tmp_path / ("advice.json" if command == "advise" else "page.html")
     target = ["--json", written] if command == "advise" else ["--out", written]
-    argv = [command, data, "--as-of", as_of, "--backend", "claude-cli", *target]
+    argv = [command, data, "--as-of", as_of, "--backend", "claude-cli", *consent, *target]
     exit_code, out, err, logs = diagnostics(argv)
     assert exit_code == 0  # the person still gets the fixed fallback text
     assert "fallback" in out
+    assert "model call failed" in (out if command == "advise" else written.read_text("utf-8"))
     for text in (out, err, logs, written.read_text(encoding="utf-8")):
         assert not leaks(text)
 
@@ -198,7 +200,7 @@ class ApiStub(BaseHTTPRequestHandler):
 def test_a_failing_api_leaves_no_value_behind(
     tmp_path, monkeypatch, diagnostics, ill, status, kind
 ):
-    data, as_of = ill
+    data, as_of, consent = ill
     handler = type("Handler", (ApiStub,), {"status": status, "kind": kind})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -208,7 +210,8 @@ def test_a_failing_api_leaves_no_value_behind(
     monkeypatch.delenv("ANTHROPIC_LOG", raising=False)
     written = tmp_path / "advice.json"
     try:
-        argv = ["advise", data, "--as-of", as_of, "--backend", "api", "--json", written]
+        argv = ["advise", data, "--as-of", as_of, "--backend", "api", *consent]
+        argv += ["--json", written]
         code, out, err, logs = diagnostics(argv)
     finally:
         server.shutdown()
@@ -225,12 +228,13 @@ def test_a_removed_sentence_is_output_but_the_note_only_says_why(
 ):
     """A sentence the checks remove is shown with the result, value and all, because a reviewer
     needs to see what the model wrote. The note, which a product may log, says only why."""
-    data, as_of = ill
+    data, as_of, consent = ill
     answer = {"sentences": [{"text": f"Rest, your heart rate is {CANARY}.", "finding_ids": []}]}
     envelope = {"is_error": False, "structured_output": answer, "usage": {}}
     monkeypatch.setenv("PATH", f"{fake_claude(tmp_path, json.dumps(envelope))}:/usr/bin:/bin")
     written = tmp_path / "advice.json"
-    argv = ["advise", data, "--as-of", as_of, "--backend", "claude-cli", "--json", written]
+    argv = ["advise", data, "--as-of", as_of, "--backend", "claude-cli", *consent]
+    argv += ["--json", written]
     code, out, err, logs = diagnostics(argv)
     payload = json.loads(written.read_text(encoding="utf-8"))
     assert code == 0 and payload["kind"] == "fallback"

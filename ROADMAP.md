@@ -38,7 +38,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [x] A one-command demo with no network and no API key.
 - [ ] **Privacy.**
   - [x] A map of where the data goes, and no health values in error messages, logs or the advice note.
-  - [ ] A consent record per person, checked before any model call.
+  - [x] A consent record per person, checked before any model call.
   - [ ] Erasure of one person's data across every store, with a receipt.
   - [ ] A retention limit.
 - [ ] **Live updates.** Receive new-data notifications and recompute only the days and findings they affect.

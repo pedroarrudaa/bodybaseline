@@ -18,7 +18,15 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 
 from bodybaseline import display
-from bodybaseline.advice import ADVICE, ESCALATION, FALLBACK, NO_FINDINGS, Advice, ongoing
+from bodybaseline.advice import (
+    ADVICE,
+    ESCALATION,
+    FALLBACK,
+    NO_CONSENT,
+    NO_FINDINGS,
+    Advice,
+    ongoing,
+)
 from bodybaseline.baseline import DayStatus, ScoredDay
 from bodybaseline.daily import DEFINITIONS, Metric, Series
 from bodybaseline.findings import Analysis, Finding, find
@@ -577,7 +585,9 @@ def _verdict(advice: Advice, lookback: int) -> tuple[str, str, str]:
             "<span class='chip'>Advice</span>",
             (f"Advice written from {found}, and every sentence checked"),
         )
-    if not advice.model:
+    if advice.note == NO_CONSENT:
+        reason = "the person has no consent in force for model advice"
+    elif not advice.model:
         reason = "no model was configured"
     elif _failed(advice):
         reason = "the model call failed"
@@ -605,6 +615,8 @@ def _steps(advice: Advice, lookback: int, numbers: dict[str, str]) -> str:
     )
     if kind in (ESCALATION, NO_FINDINGS):
         model = ("Not asked", "")
+    elif advice.note == NO_CONSENT:
+        model = ("No consent", "No consent in force at the time of the call, so no model was asked")
     elif not advice.model:
         model = ("Not configured", "Run with --replay or --backend to ask one")
     elif _failed(advice):
@@ -615,6 +627,10 @@ def _steps(advice: Advice, lookback: int, numbers: dict[str, str]) -> str:
             f"{advice.input_tokens:,} input and {advice.output_tokens:,} output tokens, "
             f"{advice.seconds:.1f} s",
         )
+    if advice.consent and kind not in (ESCALATION, NO_FINDINGS):
+        given = advice.consent
+        on = f"Asked on the consent given {given.at.date()} (text {_e(given.text_version)})"
+        model = (model[0], f"{model[1]}. {on}" if model[1] else on)
     if kind == ADVICE:
         total = len(advice.sentences) + len(advice.dropped)
         checks = (

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
+from bodybaseline import consent
 from bodybaseline.advice import (
     ADVICE,
     ESCALATION,
@@ -285,10 +286,13 @@ def answers(
     safety_rules: SafetyRules,
     backend: Backend,
 ) -> Answers:
-    """Part 2: ask the model (or the recording) about every sampled day."""
+    """Part 2: ask the model (or the recording) about every sampled day. The eval runs only
+    where a truth file exists, so on synthetic people, who get a consent marked synthetic."""
     by_person = {a.person_id: a for a in analyses}
+    first = min(d.day for a in analyses for days in a.scored.values() for d in days)
+    events = consent.synthetic(by_person, first)
     sampled = [
-        Sampled(group, advise(by_person[person], rules, safety_rules, backend, day))
+        Sampled(group, advise(by_person[person], rules, safety_rules, backend, day, events))
         for group, person, day in chosen
     ]
     return Answers(backend.model, sampled, safety_rules)

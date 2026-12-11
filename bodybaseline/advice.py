@@ -6,22 +6,24 @@ What a person reads comes from one of four paths, tried in this order:
    rules is shown, and no model is called.
 2. no_findings: no finding is present in the lookback window. The fixed message; no model.
 3. advice: the model's sentences that passed every check.
-4. fallback: there was no model, the call failed, or the answer broke a rule. The fixed fallback
-   message, then the plain summaries of the findings.
+4. fallback: there was no model, no consent in force, the call failed, or the answer broke a
+   rule. The fixed fallback message, then the plain summaries of the findings.
 
-The model sees each finding's id, metrics and summary, never the person's id or raw data.
+No model is called without the person's consent in force at the moment of the call. The model
+sees each finding's id, metrics and summary, never the person's id or raw data.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from bodybaseline import consent as consent_module
 from bodybaseline.baseline import ScoredDay
 from bodybaseline.daily import Metric
 from bodybaseline.findings import Analysis, Finding, find
@@ -33,6 +35,10 @@ ESCALATION = "escalation"
 NO_FINDINGS = "no_findings"
 ADVICE = "advice"
 FALLBACK = "fallback"
+
+# Notes for a fallback where no model was asked.
+NO_MODEL = "no model was configured"
+NO_CONSENT = "no consent in force for model advice"
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -129,6 +135,7 @@ class Advice:
     input_tokens: int = 0
     output_tokens: int = 0
     seconds: float = 0.0
+    consent: consent_module.Event | None = None
     prompt: str = field(default="", repr=False)
 
     @property
@@ -151,6 +158,11 @@ class Advice:
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
             "seconds": round(self.seconds, 2),
+            "consent": (
+                {"given_at": self.consent.at.isoformat(), "text_version": self.consent.text_version}
+                if self.consent
+                else None
+            ),
         }
 
 
@@ -283,9 +295,14 @@ def advise(
     safety_rules: SafetyRules,
     backend: Backend | None,
     as_of: date | None = None,
+    consent: Iterable[consent_module.Event] = (),
 ) -> Advice:
     """The advice for one person on `as_of` (default: the last day with data), using only the
-    data up to that day."""
+    data up to that day.
+
+    `consent` holds the person's consent events (events of other people are ignored). A model is
+    asked only if a consent for model advice is in force at the moment of the call; without
+    one, the person gets the fallback."""
     every_day = [d.day for days in analysis.scored.values() for d in days]
     if not every_day:
         raise ValueError(f"{analysis.person_id} has no data")
@@ -305,7 +322,10 @@ def advise(
     still = {f.id for f in recent if ongoing(f, scored, as_of)}
     base["prompt"] = prompt = user_prompt(recent, still, safety_rules.lookback_days)
     if backend is None:
-        return Advice(**base, kind=FALLBACK, text=fallback, note="no model was configured")
+        return Advice(**base, kind=FALLBACK, text=fallback, note=NO_MODEL)
+    base["consent"] = given = consent_module.in_force(consent, analysis.person_id)
+    if given is None:
+        return Advice(**base, kind=FALLBACK, text=fallback, note=NO_CONSENT)
 
     try:
         completion = backend.complete(system_prompt(safety_rules), prompt, SCHEMA)

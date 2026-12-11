@@ -23,10 +23,12 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from bodybaseline import consent
 from bodybaseline.daily import Metric, Observation, write
 
 GENERATOR_VERSION = 1
 DEFAULT_START = date(2026, 1, 5)
+CONSENT_FILE = "consent.json"
 SOURCE = "synthetic"
 
 # Metrics whose noise and effects are relative (log scale) rather than additive.
@@ -418,13 +420,22 @@ def generate_cohort(
     return [generate_person(f"p{index:03d}", seed, days, start) for index in range(1, people + 1)]
 
 
+CONSENT_NOTE = (
+    "Synthetic people cannot consent. These events stand in for the consent a product records, "
+    "so that model advice runs the same code path as in a product."
+)
+
+
 def write_cohort(people: Iterable[Person], directory: str | Path, seed: int) -> tuple[Path, Path]:
-    """Write daily.csv and truth.json side by side."""
+    """Write daily.csv and truth.json side by side, and consent.json with a consent marked
+    synthetic for each person, given on their first day."""
     people = list(people)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     data_path, truth_path = directory / "daily.csv", directory / "truth.json"
     write([o for p in people for o in p.observations], data_path)
+    events = [e for p in people for e in consent.synthetic([p.person_id], p.start)]
+    consent.write(events, directory / CONSENT_FILE, note=CONSENT_NOTE)
     truth = {
         "generator": {"name": "bodybaseline.synth", "version": GENERATOR_VERSION, "seed": seed},
         "note": "Synthetic people. Effect sizes are generator assumptions, not clinical values.",
