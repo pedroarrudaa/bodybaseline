@@ -36,6 +36,7 @@ from bodybaseline.erase import (
     SUBJECTS,
     TRUTH,
     UNREADABLE,
+    USERS,
 )
 
 SCHEMA = erase.RETENTION_SCHEMA
@@ -44,6 +45,7 @@ SCHEMA = erase.RETENTION_SCHEMA
 KEPT = {
     CONSENT: "the record of what was allowed (erase removes a person's events)",
     SUBJECTS: "random marks with no health value (erase removes a person's entry)",
+    USERS: "which Open Wearables user is which person (erase removes a person's entry)",
     TRUTH: "synthetic, it says how the data was made",
     RECEIPT: "a receipt",
     EMPTY: "empty",

@@ -35,7 +35,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from bodybaseline import consent, daily, llm, store
+from bodybaseline import consent, daily, llm, openwearables, store
 from bodybaseline.advice import PAYLOAD_SCHEMA, advise, system_prompt
 from bodybaseline.findings import FINDINGS_SCHEMA, analyse_person
 from bodybaseline.rules import Rules
@@ -52,6 +52,7 @@ ADVICE = "advice"
 REPORT = "report"
 RECORDING = "model recording"
 SUBJECTS = "recording subjects"
+USERS = "Open Wearables users"
 TRUTH = "synthetic truth"
 RECEIPT = "erasure receipt"
 EMPTY = "empty file"
@@ -62,6 +63,7 @@ LISTS = {
     consent.SCHEMA: (CONSENT, "event"),
     FINDINGS_SCHEMA: (FINDINGS, "entry"),
     llm.SUBJECTS_SCHEMA: (SUBJECTS, "entry"),
+    openwearables.USERS_SCHEMA: (USERS, "entry"),
 }
 LIST_KEYS = {
     DAILY: "observations",
@@ -69,8 +71,9 @@ LIST_KEYS = {
     FINDINGS: "people",
     TRUTH: "people",
     SUBJECTS: "subjects",
+    USERS: "users",
 }
-JSON_LISTS = (DAILY, CONSENT, FINDINGS, TRUTH, SUBJECTS)
+JSON_LISTS = (DAILY, CONSENT, FINDINGS, TRUTH, SUBJECTS, USERS)
 WHOLE_FILE = (ADVICE, REPORT)
 UNREADABLE = (OSError, ValueError, KeyError, TypeError, csv.Error)
 

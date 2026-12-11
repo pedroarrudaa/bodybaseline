@@ -32,6 +32,7 @@ from bodybaseline.daily import Metric, Observation
 API = "/api/v1"
 KEY_HEADER = "X-Open-Wearables-API-Key"
 KEY_VARIABLE = "OPEN_WEARABLES_API_KEY"
+USERS_SCHEMA = "bodybaseline.users/1"  # which Open Wearables user is which person
 PAGE_SIZE = 1000  # the largest page the API allows
 OFFSET = re.compile(r"([+-])(\d{2}):?(\d{2})")
 

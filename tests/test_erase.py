@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from bodybaseline import advice, consent, daily, demo, erase, llm
+from bodybaseline import advice, consent, daily, demo, erase, llm, openwearables
 from bodybaseline.cli import main
 from bodybaseline.daily import FIELDS
 from bodybaseline.findings import analyse_person
@@ -96,6 +96,18 @@ def test_json_daily_data_too(tmp_path):
     done = erase.erase("p001", [path], *_rules(), dry_run=False)
     assert done.complete
     assert {o.person_id for o in daily.read(path)} == {"p002"}
+
+
+def test_the_users_file_loses_only_the_person(tmp_path):
+    """Without the entry, `listen` no longer fetches the person's Open Wearables user."""
+    users = tmp_path / "users.json"
+    entries = [{"user_id": "u-1", "person_id": "p001"}, {"user_id": "u-2", "person_id": "p002"}]
+    users.write_text(json.dumps({"schema": openwearables.USERS_SCHEMA, "users": entries}))
+    os.chmod(users, 0o600)
+    done = erase.erase("p001", [users], *_rules(), dry_run=False)
+    assert done.complete and [i.kind for i in done.items] == [erase.USERS]
+    assert json.loads(users.read_text())["users"] == entries[1:]
+    assert stat.S_IMODE(users.stat().st_mode) == 0o600
 
 
 def _rules():

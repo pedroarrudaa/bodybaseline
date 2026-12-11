@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from bodybaseline import daily, erase, retention
+from bodybaseline import daily, erase, openwearables, retention
 from bodybaseline.advice import PAYLOAD_SCHEMA
 from bodybaseline.cli import main
 from bodybaseline.findings import FINDINGS_SCHEMA
@@ -132,6 +132,17 @@ def test_a_recording_has_no_date_and_keeps_the_pruning_incomplete(tmp_path):
     assert code == 1 and "1 row with no date" in out
     assert "1 file holds records that cannot be dated, which could be older" in out
     assert recording.read_text() == before
+
+
+def test_the_users_file_has_no_day_and_is_kept(tmp_path):
+    users = tmp_path / "users.json"
+    entries = [{"user_id": "u-1", "person_id": "p001"}]
+    users.write_text(json.dumps({"schema": openwearables.USERS_SCHEMA, "users": entries}))
+    before = sha(users)
+    done = retention.prune([users], keep_days=7, today=date(2026, 3, 5))
+    assert done.complete and sha(users) == before
+    code, out, _ = run(["prune", users, "--keep-days", 7, "--receipt", tmp_path / "r.json"])
+    assert code == 0 and "kept: which Open Wearables user is which person" in out
 
 
 def test_a_day_that_cannot_be_read_is_kept_and_named(tmp_path):
