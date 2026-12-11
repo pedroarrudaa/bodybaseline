@@ -24,6 +24,7 @@ from bodybaseline import (
     openwearables,
     report,
     retention,
+    retention_eval,
     safety,
     synth,
 )
@@ -302,6 +303,33 @@ def _advice_eval(args: argparse.Namespace) -> int:
         "answers": given.as_dict() if given is not None else None,
     }
     _write(args, text, document)
+    return 0
+
+
+def _retention_eval(args: argparse.Namespace) -> int:
+    try:
+        keep = sorted({int(n) for n in args.keep_days.split(",")})
+    except ValueError:
+        raise daily.DataError("--keep-days takes whole numbers separated by commas") from None
+    if not keep or keep[0] < 1:
+        raise daily.DataError("--keep-days must be 1 or more")
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, _, described = _cohort(Path(args.directory))
+    results = retention_eval.compare(observations, rules, safety_rules, keep)
+    placeholders = f"{len(safety_rules.placeholders)} of {len(safety_rules.red_flags)}"
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}, "
+        f"{placeholders} red-flag thresholds are placeholders",
+        "machine": evaluate.machine(),
+    }
+    text = retention_eval.markdown(results, context)
+    print(text)
+    _write(args, text, {"context": context, "results": [k.as_dict() for k in results]})
     return 0
 
 
@@ -693,6 +721,22 @@ def build_parser() -> argparse.ArgumentParser:
     tally.add_argument("--json", help="also write the results to this JSON file")
     _model_options(tally)
     tally.set_defaults(run=_advice_eval)
+
+    span = commands.add_parser(
+        "retention-eval",
+        help="measure on synthetic people how many days of history the advice needs",
+    )
+    span.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    span.add_argument(
+        "--keep-days",
+        default="30,45,60,90,120",
+        help="numbers of days kept to compare, separated by commas (default 30,45,60,90,120)",
+    )
+    span.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    span.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    span.add_argument("--out", help="also write the report to this Markdown file")
+    span.add_argument("--json", help="also write the results to this JSON file")
+    span.set_defaults(run=_retention_eval)
 
     page = commands.add_parser("report", help="write one person's report as an HTML page")
     page.add_argument("file")
