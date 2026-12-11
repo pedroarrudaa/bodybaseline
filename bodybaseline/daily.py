@@ -71,7 +71,9 @@ PLAUSIBLE = {
 
 
 class DataError(ValueError):
-    """Data that cannot be read. The message names the file and line or record."""
+    """Data that cannot be read. The message names the file and the line or record, and what was
+    expected there, but never repeats what the file holds: an error message ends up in logs and
+    bug reports, and the cell could be a health value."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,12 +93,15 @@ class Observation:
             if not getattr(self, name):
                 raise ValueError(f"{name} is empty")
         if not isinstance(self.day, date):
-            raise ValueError(f"day must be a date, got {self.day!r}")
+            raise ValueError("day must be a date")
         if not isinstance(self.metric, Metric):
             object.__setattr__(self, "metric", _metric(self.metric))
-        value = float(self.value)
+        try:
+            value = float(self.value)
+        except (TypeError, ValueError):
+            raise ValueError("value is not a number") from None
         if not math.isfinite(value) or value < 0:
-            raise ValueError(f"value must be a finite number of zero or more, got {self.value!r}")
+            raise ValueError("value must be a finite number of zero or more")
         object.__setattr__(self, "value", value)
         _check_timezone(self.timezone)
 
@@ -123,7 +128,7 @@ def _metric(name: object) -> Metric:
         return Metric(str(name))
     except ValueError:
         known = ", ".join(m.value for m in Metric)
-        raise ValueError(f"unknown metric {name!r}; known metrics: {known}") from None
+        raise ValueError(f"unknown metric; known metrics: {known}") from None
 
 
 FIXED_OFFSET = re.compile(r"UTC[+-](?:0\d|1[0-4]):[0-5]\d")
@@ -139,41 +144,56 @@ def _check_timezone(name: str) -> None:
         ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
         message = (
-            f"unknown time zone {name!r}; use an IANA name such as Europe/Berlin, "
+            "unknown time zone; use an IANA name such as Europe/Berlin, "
             "or a fixed offset such as UTC+02:00"
         )
         raise ValueError(message) from None
 
 
+def _field(record: Mapping[str, Any], name: str) -> str:
+    if name not in record:
+        raise ValueError(f"no {name}")
+    return str(record[name]).strip()
+
+
 def _from_record(record: Mapping[str, Any], where: str) -> Observation:
     try:
-        metric = _metric(record["metric"])
-        unit = str(record["unit"]).strip()
-        if unit != metric.unit:
-            raise ValueError(f"unit {unit!r} for {metric.value}, expected {metric.unit!r}")
+        metric = _metric(_field(record, "metric"))
+        if _field(record, "unit") != metric.unit:
+            raise ValueError(f"the unit of {metric.value} must be {metric.unit!r}")
+        try:
+            day = date.fromisoformat(_field(record, "day"))
+        except ValueError:
+            raise ValueError("day must be a date such as 2026-03-01") from None
         return Observation(
-            person_id=str(record["person_id"]).strip(),
-            day=date.fromisoformat(str(record["day"]).strip()),
+            person_id=_field(record, "person_id"),
+            day=day,
             metric=metric,
-            value=float(record["value"]),
-            source=str(record["source"]).strip(),
-            device=str(record["device"]).strip(),
-            timezone=str(record["timezone"]).strip(),
+            value=record["value"],
+            source=_field(record, "source"),
+            device=_field(record, "device"),
+            timezone=_field(record, "timezone"),
         )
-    except (KeyError, TypeError, ValueError) as exc:
+    except (TypeError, ValueError) as exc:
         raise DataError(f"{where}: {exc}") from None
 
 
-def _checked(observations: list[Observation], where: str) -> list[Observation]:
-    seen: set[tuple[str, date, Metric]] = set()
-    for obs in observations:
+def _checked(rows: list[tuple[str, Observation]]) -> list[Observation]:
+    """The observations in order, once it is sure that no two share person, day and metric.
+    Each row comes with where it is, so that a duplicate is named by place, not by content."""
+    seen: dict[tuple[str, date, Metric], str] = {}
+    for where, obs in rows:
         key = (obs.person_id, obs.day, obs.metric)
         if key in seen:
-            raise DataError(
-                f"{where}: two values for {obs.person_id} on {obs.day} for {obs.metric.value}"
-            )
-        seen.add(key)
-    return sorted(observations, key=lambda o: (o.person_id, o.day, o.metric.value))
+            raise DataError(f"{where}: same person, day and metric as {seen[key]}")
+        seen[key] = where
+    return sorted((obs for _, obs in rows), key=lambda o: (o.person_id, o.day, o.metric.value))
+
+
+def _numbered(
+    observations: Iterable[Observation], path: str | Path
+) -> list[tuple[str, Observation]]:
+    return [(f"{path}: observation {index}", obs) for index, obs in enumerate(observations)]
 
 
 def _missing(value: object) -> bool:
@@ -189,11 +209,11 @@ def read_csv(path: str | Path) -> list[Observation]:
         if absent:
             raise DataError(f"{path}: missing columns: {', '.join(absent)}")
         rows = [
-            _from_record(row, f"{path}:{line}")
+            (f"{path}:{line}", _from_record(row, f"{path}:{line}"))
             for line, row in enumerate(reader, start=2)
             if not _missing(row["value"])
         ]
-    return _checked(rows, str(path))
+    return _checked(rows)
 
 
 def read_json(path: str | Path) -> list[Observation]:
@@ -214,8 +234,8 @@ def read_json(path: str | Path) -> list[Observation]:
         if not isinstance(record, dict):
             raise DataError(f"{where}: must be an object")
         if not _missing(record.get("value")):
-            rows.append(_from_record(record, where))
-    return _checked(rows, str(path))
+            rows.append((where, _from_record(record, where)))
+    return _checked(rows)
 
 
 def _format(value: float) -> str:
@@ -224,7 +244,7 @@ def _format(value: float) -> str:
 
 
 def write_csv(observations: Iterable[Observation], path: str | Path) -> None:
-    rows = _checked(list(observations), str(path))
+    rows = _checked(_numbered(observations, path))
     with Path(path).open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)
@@ -235,7 +255,7 @@ def write_csv(observations: Iterable[Observation], path: str | Path) -> None:
 
 
 def write_json(observations: Iterable[Observation], path: str | Path) -> None:
-    rows = _checked(list(observations), str(path))
+    rows = _checked(_numbered(observations, path))
     document = {"schema": SCHEMA, "observations": [obs.as_dict() for obs in rows]}
     Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
 

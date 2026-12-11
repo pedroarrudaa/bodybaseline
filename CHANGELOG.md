@@ -36,8 +36,14 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - A row that names no device is taken to come from the device its provider last named for the same metric, so a WHOOP recovery score stored without a data source does not start a new baseline.
 - `bodybaseline demo` runs everything on one synthetic person, with no network and no API key, writes every file into one folder and opens the report. The recorded demo answer now ships inside the package (`bodybaseline/recordings/`), so the demo also works after installing.
 - README section "Use it from your code": how a product calls bodybaseline for one person and day, and every field of what it gets back. A test runs the example as written.
+- `tests/test_privacy.py` plants a marker value in broken data files, failing model calls and failing Open Wearables responses. It checks that the marker never reaches stderr, a log record at any level, or the advice note.
 
 ### Changed
+
+- Error messages and the advice note no longer carry health values.
+  - A data error names the file, the line or record, the field and what was expected, and never repeats what a cell holds. A duplicate row is named by its line and the line it repeats.
+  - A failed model call gives the HTTP status and error type, or the exit code of `claude -p`, but not the text that came back.
+  - A failed Open Wearables read gives the endpoint and HTTP status, with a hint for 401, 403 and 404, but not the response body. A row that cannot be read stops `fetch` with a message instead of a traceback.
 
 - A red flag now counts while it is present in the lookback window, however long ago it was confirmed. Before, a red flag confirmed more than 14 days earlier stopped escalating even when it was still present.
 - The advice prompt no longer contains the date, and it says whether each finding is ongoing or has ended. The prompt now stays the same while the findings do not change, so an answer can be reused.

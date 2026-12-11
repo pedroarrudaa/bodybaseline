@@ -75,13 +75,22 @@ def test_wrong_unit_names_the_line(tmp_path):
             ["p1", "2026-01-02", "sleep_duration", "7.2", "h", "s", "w", "UTC"],
         ],
     )
-    with pytest.raises(DataError, match=r"daily.csv:3: unit 'h' for sleep_duration"):
+    with pytest.raises(DataError, match=r"daily.csv:3: the unit of sleep_duration must be 'min'"):
         read_csv(path)
 
 
 def test_duplicate_day_is_rejected(tmp_path):
-    with pytest.raises(DataError, match="two values for p1 on 2026-01-01"):
+    with pytest.raises(
+        DataError, match="observation 1: same person, day and metric as .*observation 0"
+    ):
         write([obs(1), obs(1, value=60)], tmp_path / "x.csv")
+    path = tmp_path / "daily.csv"
+    row = ["p1", "2026-01-01", "steps", "1", "count", "s", "w", "UTC"]
+    write_rows(path, [row, row])
+    with pytest.raises(
+        DataError, match=r"daily.csv:3: same person, day and metric as .*daily.csv:2"
+    ):
+        read_csv(path)
 
 
 def test_missing_column(tmp_path):

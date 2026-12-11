@@ -40,7 +40,15 @@ Transport = Callable[[str, dict[str, str]], tuple[int, bytes]]
 
 
 class OpenWearablesError(RuntimeError):
-    """The API could not be read. The message never contains the API key."""
+    """The API could not be read. The message never contains the API key, nor anything the API
+    sent back."""
+
+
+HINTS = {
+    401: f"; the API key was refused, check {KEY_VARIABLE}",
+    403: f"; the API key was refused, check {KEY_VARIABLE}",
+    404: "; check the URL and the user id",
+}
 
 
 def urllib_transport(timeout_s: float = 30.0) -> Transport:
@@ -75,8 +83,9 @@ class Client:
             url = f"{self.base_url}{API}{path}?{urllib.parse.urlencode(query)}"
             status, body = self._get(url, self._headers)
             if status != 200:
-                detail = body[:200].decode("utf-8", "replace").strip()
-                raise OpenWearablesError(f"GET {API}{path}: HTTP {status}: {detail}")
+                # The body of an error is left out: it is the server's text, not ours, and
+                # nothing promises that it never repeats a value.
+                raise OpenWearablesError(f"GET {API}{path}: HTTP {status}{HINTS.get(status, '')}")
             try:
                 document = json.loads(body)
                 rows, pagination = document["data"], document.get("pagination") or {}
@@ -108,7 +117,7 @@ def zone(offset: str) -> str:
         return "UTC+00:00"
     match = OFFSET.fullmatch(offset.strip())
     if match is None:
-        raise OpenWearablesError(f"unexpected zone_offset {offset!r}")
+        raise OpenWearablesError("a zone_offset is not of the form +02:00")
     sign, hours, minutes = match.groups()
     return f"UTC{sign}{hours}:{minutes}"
 
@@ -175,7 +184,11 @@ def _zones(rows: Iterator[dict[str, Any]], fetched: Fetched) -> dict[date, str]:
     for row in rows:
         fetched.rows["sleep"] += 1
         if row.get("zone_offset"):
-            zones[date.fromisoformat(row["date"])] = zone(row["zone_offset"])
+            try:
+                day = date.fromisoformat(row["date"])
+            except (KeyError, TypeError, ValueError):
+                raise OpenWearablesError("sleep: a row whose date is not readable") from None
+            zones[day] = zone(row["zone_offset"])
     return zones
 
 
@@ -220,12 +233,16 @@ def fetch(
     def add(row: dict[str, Any], metric: Metric, amount: Any, factor: float) -> None:
         if amount is None:
             return
-        day = date.fromisoformat(row["date"])
+        try:
+            day, value = date.fromisoformat(row["date"]), float(amount) * factor
+        except (KeyError, TypeError, ValueError):
+            message = f"{metric.value}: a row whose date or value is not readable"
+            raise OpenWearablesError(message) from None
         if (day, metric) in seen:
             fetched.skipped[f"{metric.value}: second row for the same day"] += 1
             return
         seen.add((day, metric))
-        kept.append(_Row(day, metric, float(amount) * factor, row.get("source") or {}))
+        kept.append(_Row(day, metric, value, row.get("source") or {}))
 
     for row in client.pages(f"/users/{user}/summaries/recovery", params):
         fetched.rows["recovery"] += 1
@@ -240,9 +257,12 @@ def fetch(
         add(row, Metric.STEPS, row.get("steps"), 1.0)
     for row, device in zip(kept, _devices(kept, fetched), strict=True):
         where = _zone_for(row.day, zones, timezone)
-        observation = Observation(
-            person, row.day, row.metric, row.value, _source(row.source), device, where
-        )
+        try:
+            observation = Observation(
+                person, row.day, row.metric, row.value, _source(row.source), device, where
+            )
+        except ValueError as exc:  # the messages of Observation never repeat the value
+            raise OpenWearablesError(f"{row.metric.value} on {row.day}: {exc}") from None
         fetched.observations.append(observation)
     fetched.observations.sort(key=lambda o: (o.day, o.metric.value))
     return fetched

@@ -30,7 +30,9 @@ class Backend(Protocol):
 
 
 class BackendError(RuntimeError):
-    pass
+    """A model call that failed. The message says how (a status, an exit code, a kind of error)
+    but never carries text that came back from the model, the API or the CLI: that text can
+    repeat the prompt, and the prompt holds health values."""
 
 
 class AnthropicBackend:
@@ -61,9 +63,10 @@ class AnthropicBackend:
                 fallbacks="default",
             )
         except self._anthropic.APIConnectionError as exc:
-            raise BackendError(f"network error: {exc}") from exc
+            raise BackendError(f"network error ({type(exc).__name__})") from None
         except self._anthropic.APIStatusError as exc:
-            raise BackendError(f"API error {exc.status_code}: {exc.message}") from exc
+            kind = getattr(exc, "type", None) or "no error type given"
+            raise BackendError(f"API error {exc.status_code} ({kind})") from None
         if response.stop_reason == "refusal":
             raise BackendError("the request was declined")
         text = next((block.text for block in response.content if block.type == "text"), "")
@@ -114,13 +117,25 @@ class ClaudeCliBackend:
                 cwd=self.workdir,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise BackendError(f"claude -p failed: {exc}") from exc
+        except FileNotFoundError:
+            raise BackendError("claude -p failed: the claude command was not found") from None
+        except subprocess.TimeoutExpired:
+            raise BackendError(f"claude -p took more than {self.timeout_s:g} s") from None
+        except OSError as exc:
+            raise BackendError(f"claude -p failed ({type(exc).__name__})") from None
+        # What the CLI prints is left out of these messages. Run `claude -p` by hand to see it.
         if run.returncode != 0:
-            raise BackendError(f"claude -p exited {run.returncode}: {run.stderr.strip()[:300]}")
-        envelope = json.loads(run.stdout)
+            raise BackendError(f"claude -p exited with code {run.returncode}")
+        try:
+            envelope = json.loads(run.stdout)
+        except json.JSONDecodeError:
+            raise BackendError("claude -p printed something other than JSON") from None
+        if not isinstance(envelope, dict):
+            raise BackendError("claude -p printed JSON of an unexpected shape")
         if envelope.get("is_error"):
-            raise BackendError(f"claude -p error: {str(envelope.get('result'))[:300]}")
+            subtype = envelope.get("subtype")
+            kind = f" ({subtype})" if isinstance(subtype, str) and subtype != "success" else ""
+            raise BackendError(f"claude -p reported an error{kind}")
         structured = envelope.get("structured_output")
         text = json.dumps(structured) if structured is not None else envelope.get("result", "")
         usage = envelope.get("usage", {})
