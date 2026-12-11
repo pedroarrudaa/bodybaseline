@@ -2,7 +2,7 @@
 
 bodybaseline works on health data: one person's daily values from their wearables, and everything derived from them. This page says what each command writes, what leaves the machine, where health values never appear, and what a product that runs bodybaseline on real people still has to do itself.
 
-It covers the first three parts of the Privacy milestone: where the data goes, consent before a model call, and erasing one person. A retention limit comes next (see [ROADMAP.md](../ROADMAP.md)).
+It covers the Privacy milestone (see [ROADMAP.md](../ROADMAP.md)): where the data goes, consent before a model call, erasing one person, and keeping only the last days. It also covers `listen`, which receives notifications from Open Wearables.
 
 ## What holds health values
 
@@ -10,7 +10,7 @@ Health values appear in what a command is asked to produce. That is the point of
 
 | Output | Health values | What is in it |
 |---|---|---|
-| A daily data file (CSV or JSON), read by every command and written by `fetch` and `update` | yes | person id, day, metric, value, unit, source, device, time zone |
+| A daily data file (CSV or JSON), read by every command and written by `fetch`, `update` and `listen` | yes | person id, day, metric, value, unit, source, device, time zone |
 | `baseline`, printed | yes | one metric day by day: value, usual level, spreads from usual |
 | `findings`, printed or `--json` | yes | each finding with its summary; with `--evidence` or `--json`, the daily values behind it |
 | `advise`, printed or `--json` | yes | the advice, the findings it used with their evidence, the sentences the checks removed and why |
@@ -18,10 +18,12 @@ Health values appear in what a command is asked to produce. That is the point of
 | A consent file (`--consent`), written by the product | no | each person's consent events: given or withdrawn, when, and the version of the text |
 | `--record` file | yes | per model call: the model, its answer (which repeats numbers from the findings), tokens, time, a SHA-256 key of model, system prompt and prompt, and the person's random mark; no person id and no prompt (see [Model recordings](#model-recordings)) |
 | The subjects map of a recording, `NAME.subjects.json` or `--subjects` | no | each person id and its random mark; created readable by its owner only |
+| The users file of `listen` (`--users`), written by the product | no | each Open Wearables user id and the person id it stands for |
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `update`, printed and `--json` | no | the person id, the period, counts of rows added, changed and removed, the days whose result changed, finding and red-flag ids, and the advice path |
+| `listen`, printed | no | for each notification: the time, its type, and what `update` prints; when one is refused, the status and the reason. No address and no user id |
 | `prune`, printed, and its receipt | no | the number of days kept and the first day kept, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `synth`, `demo`, `eval`, `advice-eval`, `retention-eval`, `live-eval` | synthetic only | the four evals need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
 
@@ -39,7 +41,7 @@ Diagnostics are written to be logged and pasted into bug reports, so they carry 
 
 ## What leaves the machine
 
-Two things use the network, and only when asked.
+Three things use the network, and only when asked.
 
 **A model call** happens in `advise`, `report` and `advice-eval` with `--backend api` or `--backend claude-cli`. It happens only when the person has no red flag, has a finding in the last 14 days (`lookback_days` in the safety rules), and has a consent in force (see [Consent](#consent)). It sends:
 
@@ -49,6 +51,8 @@ Two things use the network, and only when asked.
 It does not send the person id, the date of the advice, the daily values, the device, the source or the time zone. With `--backend api` the request goes to the Anthropic API, under the data terms of the account that holds the key. With `--backend claude-cli` it goes through Claude Code, with no tools, no MCP servers and no session saved on disk.
 
 **`fetch`** sends GET requests to the Open Wearables server given in `--url`: the user id and the date range in the URL, and the API key in a header. The answer is written only to the `--out` file.
+
+**`listen`** receives notifications on the address given (`127.0.0.1:8090` by default) and, for each one it acts on, sends the same GET requests as `fetch` for the person's days. Its Open Wearables endpoint is meant to subscribe only to `sync.completed` and `sync.data_type.completed`, which carry no health value. A notification is checked against the endpoint's secret before it is read. Of what it says, only its type, its user id and the days a run wrote are used; the body is not kept or printed. A notification that carries samples, if one comes anyway, is read only to see its type, and dropped.
 
 Nothing else goes out: no telemetry, no update check. `demo` and the tests make no call outside the machine.
 
@@ -97,6 +101,7 @@ From code, pass the person's events as `consent.Event` objects: `advice.advise(.
   - the advice JSON;
   - the report;
   - model recordings and their subjects maps;
+  - the users file of `listen`, so that a person erased is not fetched again;
   - the truth file of synthetic people.
 
   It also recognises the receipt of an earlier `erase` or `prune`, which it keeps. It knows each one by its columns, its `schema` field, or the `generator` tag of the report.
@@ -131,7 +136,7 @@ How long to keep health data is the product's decision. `bodybaseline prune PATH
 | Daily data (CSV or JSON) | Rows from before the first day kept are removed. The rows kept stay as they were, byte for byte. A row whose day cannot be read is kept and named, and the pruning is not complete. |
 | The advice JSON, `findings --json`, the report | These are pictures of one moment, made again from the data kept. A file that holds any earlier day is deleted whole. The JSON files are dated by every `day`, `start`, `end`, `confirmed_on` and `as_of` in them. The report is dated by its `bodybaseline-data-from` tag, the first day it shows; a report without the tag cannot be dated. |
 | Model recordings | Rows have no date. They are kept, and the pruning is not complete: delete the recording to be sure. |
-| Consent events, subjects maps, receipts of `erase` and `prune` | Kept as they are. They hold no health value and are the record of what was allowed and done. `erase` removes a person from them. |
+| Consent events, subjects maps, the users file of `listen`, receipts of `erase` and `prune` | Kept as they are. They hold no health value and are the record of what was allowed and done. `erase` removes a person from them. |
 | The truth file of synthetic people | Kept: it is synthetic, and says how the data was made. |
 
 The rest works as in `erase`:
@@ -183,3 +188,4 @@ bodybaseline reads and writes files and keeps nothing else. A product that runs 
 - **The model provider.** Before real data goes to `--backend api`, have an agreement with the provider that covers health data, and check how long the provider keeps requests. `--backend claude-cli` runs on a personal Claude subscription and is meant for development on synthetic data.
 - **The advice payload.** The JSON from `advise --json` is health data. Log its `kind` and `note`, not the payload.
 - **Logging and error tracking,** as described above.
+- **The listener's address.** `listen` speaks plain HTTP. Put it behind a reverse proxy that serves HTTPS, keep the endpoint's secret out of arguments and logs, and keep the users file readable by its owner only.

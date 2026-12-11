@@ -182,6 +182,61 @@ The run: 2026-12-11, 200 synthetic people of 180 days each (generator version 1,
 
 Full reports: [the test cohort](docs/results/live-2026-12-11.md) and [the red-flag cohort](docs/results/live-redflags-2026-12-11.md).
 
+### Notifications from Open Wearables
+
+`bodybaseline listen` receives the notifications Open Wearables sends through Svix and keeps a daily file up to date. For each notification it fetches the person's days again and merges them with `update`.
+
+```bash
+export OPEN_WEARABLES_WEBHOOK_SECRET=whsec_...   # the endpoint's secret; never passed as an argument
+export OPEN_WEARABLES_API_KEY=...
+bodybaseline listen data/private/daily.csv --users data/private/users.json --url http://localhost:8000
+```
+
+The users file says which Open Wearables user is which person:
+
+```json
+{"schema": "bodybaseline.users/1", "users": [{"user_id": "OPEN_WEARABLES_USER_ID", "person_id": "p001"}]}
+```
+
+In Open Wearables, the endpoint is made with `POST /api/v1/webhooks/endpoints`, with the listener's URL and `"filter_types": ["sync.completed", "sync.data_type.completed"]`. Its secret comes from `GET /api/v1/webhooks/endpoints/{id}/secret`.
+
+- **Only notifications with no health value.** `sync.completed` is sent when a sync run for a user ends, and `sync.data_type.completed` when one data type of a run is in. They carry the user, the outcome and sometimes the span the run wrote, and no value. The notifications that carry samples (`heart_rate.created` and the like) are not subscribed to, so no value reaches the listener. One that comes anyway is answered and ignored.
+- **Checked before it is read.** The Svix signature must match the endpoint's secret, and the timestamp must be within five minutes, so a notification can be neither forged nor replayed later. While a secret is rotated, one matching signature is enough.
+- **The data is fetched, not taken from the notification.** The days fetched again are the span the run wrote, with a day on each side, or else the last 7 days (`--days`) and tomorrow. Seven days is what the measurement above used, with values up to 4 days late.
+- **204 only once written.** The answer is 204 only after the file is written, or when nothing changed. When Open Wearables cannot be read it is 503, and Svix sends the notification again later. A notification that comes twice writes nothing the second time.
+- **Who is who, read every time.** The users file is read again for every notification, and `erase` removes the person from it, so a person erased is not fetched again. A user not in the file is ignored.
+- **What it prints.** For each notification: the time, its type, and what changed, as `update` prints it. Never a value, a user id or an address.
+- **From code:** a product with its own web server hands the headers and the body to `listen.Listener.receive`, which returns the status to answer.
+
+Checked on 2026-12-11 against Open Wearables at commit 97ecd5a, run locally with Docker with its Svix server (v1.101.0); bodybaseline on an Apple M4 Pro with Python 3.12.2. One synthetic user, made up for the run, sent Apple Health exports through the import endpoint:
+
+1. 20 days, fetched into the daily file with `fetch`;
+2. with `listen` running, 3 new days and a late hour of steps for an earlier day;
+3. one more late hour of steps.
+
+```console
+2026-12-11T23:31:40Z sync.completed: wrote daily.csv
+  p001, 2026-12-05 to 2026-12-12: 0 rows added, 1 changed, 0 removed, 20 the same
+  days with another result: steps 3 (2026-12-09 to 2026-12-11)
+  findings: none new; none changed; none no longer found
+  red flags: none new; none no longer found
+  advice: unchanged; the last advice still stands
+2026-12-11T23:31:40Z sync.data_type.completed: nothing to write
+```
+
+That is the third export, with the file path shortened. The notifications came in the same second as the upload.
+
+- **The second export** added 9 values (3 days of sleep, resting heart rate and steps) and changed 1, the late steps. The other two notifications it raised wrote nothing.
+- **The end state is right.** The file kept up by notifications equals a fresh `fetch` of the whole period: 69 values. HRV is not among them, because Apple Health gives SDNN.
+- **Time.** Svix recorded 5 deliveries answered 204, in 39 to 148 ms each, with the fetch and the update included.
+- **Testing on one machine.** Svix refuses to send to private addresses, as a guard against server-side request forgery. Until `SVIX_WHITELIST_SUBNETS` allowed the one address Docker gives the Mac (`[192.168.65.254/32]`), it answered `requests to this IP range are blocked`. Of those 3 notifications, Svix's next retry delivered 2. The third came while `listen` was stopped, failed again, and was delivered by the retry after that, about 25 minutes later; it wrote nothing, as its data were already in. In the end all 5 notifications were delivered. A deployment that sends to a public HTTPS address needs no such setting.
+- **Limits.**
+  - `listen` speaks plain HTTP on `127.0.0.1` by default. Put it behind a reverse proxy that serves HTTPS.
+  - It handles one notification at a time, so the file is never written by two at once.
+  - No notification in this run gave the span written: the Apple Health import does not report one, and `sync.completed` never has one. So `listen` fetched the last 7 days each time. An import of older history needs `fetch` and `update` for that period, or a larger `--days`. A span, when a provider's sync reports one, is handled by the same code and covered by the tests, not by this run.
+  - Svix retries for about 28 hours, by Open Wearables' webhook guide. If `listen` is down for longer, those notifications are lost, so a product also runs `fetch` and `update` on a schedule as a backstop.
+  - `listen` calls no model. `update` says when the advice needs one again.
+
 ## Use it from your code
 
 bodybaseline is a Python library; the commands are a thin layer over it. A product calls it for one person and one day, and gets back plain data: what to show the person, and the evidence behind it. The product decides how it looks.
@@ -488,8 +543,8 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
   The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.3 s. The demo replays a recording shipped with the package, which has no marks, so its row is matched by its prompt.
 
-  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
-- **Keeping only the last days.** How long to keep data is the product's decision; `bodybaseline prune` applies it. Daily rows from before the first day kept go. The advice JSON, the report and `findings --json` are pictures of one moment, so a file that holds an earlier day is deleted whole, to be made again from the data kept. Consent events, subjects maps and receipts hold no health value and stay; `erase` removes a person from them.
+  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. It also removes the person from the users file of `listen`, so that they are not fetched again. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
+- **Keeping only the last days.** How long to keep data is the product's decision; `bodybaseline prune` applies it. Daily rows from before the first day kept go. The advice JSON, the report and `findings --json` are pictures of one moment, so a file that holds an earlier day is deleted whole, to be made again from the data kept. Consent events, subjects maps, the users file of `listen` and receipts hold no health value and stay; `erase` removes a person from them.
 
   ```console
   $ bodybaseline prune bodybaseline-demo --keep-days 30 --today 2026-02-25 --receipt pruning-2026-02-25.json
@@ -542,7 +597,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates have started: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. Receiving notifications from Open Wearables comes next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging comes next.
 
 ## Development
 
