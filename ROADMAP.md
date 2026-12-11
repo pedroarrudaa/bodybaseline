@@ -1,0 +1,35 @@
+# Roadmap
+
+Goal: from daily wearable data, findings a person can verify and advice that never leaves its safety rules, with detections, false alarms and safety measured on people whose truth is known.
+
+Milestones are done in order, one per change. Each one leaves the toolkit working and the tests green.
+
+- [x] **LLM layer.** Claude through the API or the Claude Code CLI, with record and replay.
+- [ ] **Daily metrics model.**
+  - One record per person, day and metric (sleep duration, resting heart rate, heart-rate variability, steps), with source, device and local time zone.
+  - Read and write CSV and JSON. Missing days stay missing; they are never filled with zeros.
+- [ ] **Synthetic people.**
+  - A seeded generator: each person has their own usual levels, a weekly rhythm and day-to-day noise.
+  - Scenarios injected with known start and end: accumulated sleep debt, training overload (resting heart rate up, heart-rate variability down), the start of an illness, travel across time zones, a device swap with a measurement offset, runs of missing days.
+  - The truth for each person is written next to their data as JSON.
+- [ ] **Personal baselines.**
+  - A rolling, robust estimate of each metric's usual level and spread (median and median absolute deviation), with a minimum history before it is trusted.
+  - Days marked as artefacts (gaps, travel, the first days on a new device) do not feed the baseline. A device swap starts a new baseline.
+- [ ] **Findings.**
+  - Deviations measured in robust units, a persistence rule (how many days in a row), and patterns across metrics.
+  - Each finding: kind, metrics, start, duration, strength and the data points behind it.
+  - Thresholds live in a TOML rules file, not in code.
+- [ ] **Detection eval.**
+  - On a fixed set of synthetic people: detection rate per scenario, false alarms per person per month, and detection delay in days.
+  - A simple fixed-threshold baseline (population averages) as the comparison.
+- [ ] **Safety rules.**
+  - A rules file for red-flag patterns and forbidden content, meant to be written and reviewed by a health professional. Every threshold cites its source or is marked as a placeholder.
+  - A red flag produces a fixed "talk to a doctor" message, with no model involved.
+- [ ] **Advice with checked evidence.**
+  - A model writes advice from the findings only, as structured output: each sentence lists the finding ids it relies on.
+  - Code checks every citation, removes unsupported sentences, and blocks diagnosis, medication and dosage. If the checks fail, a safe fallback message is shown.
+- [ ] **Advice eval.** Citation validity, safety-rule violations (the target is zero), correct escalation on red flags, and cost per person per month. Recorded answers, so it replays offline.
+- [ ] **Open Wearables adapter.** Read daily metrics from a self-hosted Open Wearables API. Problems found on their side go upstream as issues or pull requests.
+- [ ] **Privacy.** A consent record per person, erasure of one person's data across every store, no health values in logs, and a retention limit.
+- [ ] **Live updates.** Receive new-data notifications and recompute only the days and findings they affect.
+- [ ] **Packaging.** PyPI-ready metadata, a demo that runs with no network and no API key, a user guide and a release workflow on version tags.
