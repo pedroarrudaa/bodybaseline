@@ -5,7 +5,7 @@ Goal: from daily wearable data, findings a person can verify and advice that nev
 Milestones are done in order, one per change. Each one leaves the toolkit working and the tests green.
 
 - [x] **LLM layer.** Claude through the API or the Claude Code CLI, with record and replay.
-- [ ] **Daily metrics model.**
+- [x] **Daily metrics model.**
   - One record per person, day and metric (sleep duration, resting heart rate, heart-rate variability, steps), with source, device and local time zone.
   - Read and write CSV and JSON. Missing days stay missing; they are never filled with zeros.
 - [ ] **Synthetic people.**

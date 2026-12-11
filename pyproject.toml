@@ -15,8 +15,14 @@ dependencies = ["anthropic>=2.0"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
+[project.scripts]
+bodybaseline = "bodybaseline.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["bodybaseline*"]
+
+[tool.setuptools.package-data]
+bodybaseline = ["rules/*.toml"]
 
 [tool.ruff]
 line-length = 100
