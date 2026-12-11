@@ -11,3 +11,9 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Seeded synthetic people with their own levels, weekly rhythm, carried-over noise, drift and missing nights, and six scenarios with known start and end (sleep debt, training overload, illness onset, travel, device swap, data gap). `bodybaseline synth` writes the data and the truth side by side.
 - Personal baselines: median and median absolute deviation over the 28 days before each day, a log scale for HRV and steps, a spread floor, 14 days of warm-up, a new baseline on a new device, and a washout after a time-zone change. Thresholds are read from `bodybaseline/rules/default.toml`. `bodybaseline baseline` shows one person day by day.
 - Findings: lasting deviations in the direction that matters, with a persistence rule that tolerates a missing day, and patterns across metrics (`recovery_strain`). Each finding carries its start, end, confirmation day, strength and every data point behind it. Thresholds live in the rules file. `bodybaseline findings` prints them or writes JSON.
+- Detection eval: three methods on the same people and rules (personal, personal without artefact handling, population reference), with detection per scenario and its 95 % Wilson interval, median delay, false alarms per person-month and artefacts that raised a finding. `bodybaseline eval` writes the report with its date, command, data and machine.
+- Rules can average a metric's score over several days (`average_days`), for changes that accumulate such as sleep debt.
+
+### Changed
+
+- Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.

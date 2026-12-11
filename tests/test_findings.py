@@ -44,17 +44,28 @@ def test_a_missing_day_does_not_break_a_run_but_a_normal_day_does():
 
 
 def test_deviation_finding_carries_its_evidence():
-    days = {RHR: scored(RHR, [0, 0.5, 2.5, 3.0, 2.2, 0.1])}
+    days = {RHR: scored(RHR, [0, 0.5, 2.5, 3.0, 2.2, 2.3, 0.1])}
     (finding,) = find("p1", days, RULES)
     assert finding.id == "resting_heart_rate_high@2026-03-03"
-    assert (finding.start, finding.end, finding.confirmed_on) == (d(2), d(4), d(4))
-    assert [e.day for e in finding.evidence] == [d(2), d(3), d(4)]
+    assert (finding.start, finding.end, finding.confirmed_on) == (d(2), d(5), d(5))
+    assert [e.day for e in finding.evidence] == [d(2), d(3), d(4), d(5)]
     assert finding.evidence[0].value == 65.0 and finding.evidence[0].usual == 60.0
-    assert finding.strength == pytest.approx(2.57, abs=0.01)
+    assert finding.strength == pytest.approx(2.5, abs=0.01)
     assert finding.summary == (
-        "Resting heart rate above the usual range on 3 days between 2026-03-03 and "
-        "2026-03-05: 65 bpm on average against a usual 60 bpm (5 bpm higher)."
+        "Resting heart rate above the usual range on 4 days between 2026-03-03 and "
+        "2026-03-06: 65 bpm on average against a usual 60 bpm (5 bpm higher)."
     )
+
+
+def test_averaged_rule_catches_an_accumulating_change():
+    sleep = Metric.SLEEP_DURATION
+    # No single night reaches the threshold on its own run, but the 7-day mean does.
+    zs = [0, 0, 0, -1.4, -0.9, -1.6, -1.2, -1.5, -0.8, -1.7, -1.3, -1.6, 0.5]
+    (finding,) = find("p1", {sleep: scored(sleep, zs, usual=420, spread=30)}, RULES)
+    assert finding.label == "sleep_duration_low"
+    assert "averaged over 7 days" in finding.summary
+    assert finding.evidence[0].day <= d(4)  # the evidence includes the nights behind the average
+    assert all(e.metric is sleep for e in finding.evidence)
 
 
 def test_concern_direction_is_respected():
@@ -98,10 +109,10 @@ def test_illness_onset_is_found_as_recovery_strain():
 
 
 def test_finding_serialises():
-    days = {RHR: scored(RHR, [3, 3, 3])}
+    days = {RHR: scored(RHR, [3, 3, 3, 3])}
     (finding,) = find("p1", days, RULES)
     data = finding.as_dict()
-    assert data["metrics"] == ["resting_heart_rate"] and data["confirmed_on"] == "2026-03-03"
+    assert data["metrics"] == ["resting_heart_rate"] and data["confirmed_on"] == "2026-03-04"
     assert data["evidence"][0] == {
         "day": "2026-03-01",
         "metric": "resting_heart_rate",

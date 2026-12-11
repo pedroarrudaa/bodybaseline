@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import daily, display, synth
+from bodybaseline import daily, display, evaluate, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -82,6 +82,36 @@ def _findings(args: argparse.Namespace) -> int:
         }
         Path(args.json).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
         print(f"\nwrote {args.json}")
+    return 0
+
+
+def _eval(args: argparse.Namespace) -> int:
+    directory = Path(args.directory)
+    rules = rules_module.load(args.rules)
+    observations = daily.read(directory / "daily.csv")
+    truth_path = directory / "truth.json"
+    truth = synth.read_truth(truth_path)
+    generator = json.loads(truth_path.read_text(encoding="utf-8")).get("generator", {})
+    results = evaluate.run(observations, truth, rules)
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": (
+            f"{len(truth)} synthetic people, {next(iter(truth.values())).days} days each, "
+            f"generator version {generator.get('version')}, seed {generator.get('seed')}"
+        ),
+        "rules": f"{rules.path}, version {rules.version}",
+        "machine": evaluate.machine(),
+    }
+    report = evaluate.markdown(results, context)
+    print(report)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(report, encoding="utf-8")
+    if args.json:
+        document = {"context": context, "results": [r.as_dict() for r in results]}
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.json).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
     return 0
 
 
@@ -168,11 +198,20 @@ def build_parser() -> argparse.ArgumentParser:
     found.add_argument("--json", help="also write the findings to this JSON file")
     found.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
     found.set_defaults(run=_findings)
+
+    ev = commands.add_parser("eval", help="measure findings against synthetic people's truth")
+    ev.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    ev.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    ev.add_argument("--out", help="also write the report to this Markdown file")
+    ev.add_argument("--json", help="also write the results to this JSON file")
+    ev.set_defaults(run=_eval)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
+    args.argv = argv
     try:
         status = int(args.run(args))
         sys.stdout.flush()  # so a closed pipe is reported here, not at interpreter exit

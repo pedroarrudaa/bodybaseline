@@ -1,7 +1,10 @@
 # Detection rules. Every threshold the code uses is in this file, so it can be reviewed and
 # versioned with the results it produced. These are engineering defaults measured on synthetic
 # people (see README), not clinical thresholds.
-version = 1
+#
+# Version 2 was tuned on the development cohort only (bodybaseline synth --people 200 --days 180
+# --seed 1). Results are reported on a different cohort (seed 7) that tuning never saw.
+version = 2
 
 [baseline]
 # Calendar days of history before the day being scored.
@@ -24,13 +27,16 @@ device_reset = true
 # min_days: deviating days in a row before a finding is raised.
 # max_gap_days: days without a score (missing, artefact) allowed inside a run. A scored day
 #   inside the usual range always ends the run.
+# average_days: when above 1, a day is flagged by the mean score of the last that many days
+#   instead of its own score. For changes that accumulate, such as sleep debt, where one night
+#   is too noisy to tell.
 
 [metrics.resting_heart_rate]
 scale = "linear"
 spread_floor = 1.0
 concern = "high"
 threshold = 2.0
-min_days = 3
+min_days = 4
 max_gap_days = 1
 
 [metrics.hrv_rmssd]
@@ -45,9 +51,10 @@ max_gap_days = 1
 scale = "linear"
 spread_floor = 15.0
 concern = "low"
-threshold = 1.5
-min_days = 4
+threshold = 1.25
+min_days = 3
 max_gap_days = 1
+average_days = 7
 
 [metrics.steps]
 scale = "log"

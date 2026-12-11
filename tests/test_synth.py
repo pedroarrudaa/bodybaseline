@@ -121,4 +121,7 @@ def test_cohort_files_round_trip(tmp_path):
     data_path, truth_path = write_cohort(people, tmp_path, seed=9)
     assert len(read(data_path)) == sum(len(p.observations) for p in people)
     truth = read_truth(truth_path)
-    assert truth == {p.person_id: p.scenarios for p in people}
+    assert {k: list(v.scenarios) for k, v in truth.items()} == {
+        p.person_id: p.scenarios for p in people
+    }
+    assert truth["p001"].days == 90 and truth["p001"].start == people[0].start

@@ -19,7 +19,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - Deviations measured in robust units, a persistence rule (how many days in a row), and patterns across metrics.
   - Each finding: kind, metrics, start, duration, strength and the data points behind it.
   - Thresholds live in a TOML rules file, not in code.
-- [ ] **Detection eval.**
+- [x] **Detection eval.**
   - On a fixed set of synthetic people: detection rate per scenario, false alarms per person per month, and detection delay in days.
   - A simple fixed-threshold baseline (population averages) as the comparison.
 - [ ] **Safety rules.**

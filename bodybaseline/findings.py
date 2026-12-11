@@ -9,13 +9,13 @@ from __future__ import annotations
 import statistics
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from bodybaseline import display
 from bodybaseline.baseline import ScoredDay, score_person
 from bodybaseline.daily import Metric, Observation, Series, group
-from bodybaseline.rules import PatternRules, Rules
+from bodybaseline.rules import MetricRules, PatternRules, Rules
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +57,11 @@ class Finding:
     strength: float
     evidence: tuple[Evidence, ...]
     summary: str
+
+    @property
+    def label(self) -> str:
+        """`resting_heart_rate_high` for a deviation, the pattern kind for a pattern."""
+        return self.id.split("@", 1)[0]
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -136,16 +141,24 @@ def _finding(
     min_days: int,
     index: dict[Metric, dict[date, ScoredDay]],
     description: str,
+    lookback: int = 0,
 ) -> Finding:
+    """Build a finding from a run. With `lookback`, the evidence also covers the days that fed
+    the average of the first flagged day."""
+    if lookback:
+        first = run[0] - timedelta(lookback)
+        days = sorted({d for m in metrics for d in index[m] if first <= d <= run[-1]})
+    else:
+        days = run
     evidence = tuple(
         Evidence(day, metric, point.value, point.usual, point.z)
-        for day in run
+        for day in days
         for metric in metrics
         if (point := index[metric].get(day)) is not None
         and point.z is not None
         and point.usual is not None
     )
-    start, end = run[0], run[-1]
+    start, end = evidence[0].day, run[-1]
     label = f"{metrics[0].value}_{direction}" if kind == "deviation" else kind
     parts = [
         _describe_metric(
@@ -153,8 +166,9 @@ def _finding(
         )
         for m in metrics
     ]
+    counted = len({e.day for e in evidence})
     summary = (
-        f"{description[0].upper()}{description[1:]} on {_days(len(run))} between {start} and "
+        f"{description[0].upper()}{description[1:]} on {_days(counted)} between {start} and "
         f"{end}: {'; '.join(parts)}."
     )
     return Finding(
@@ -166,11 +180,35 @@ def _finding(
         start=start,
         end=end,
         confirmed_on=run[min_days - 1],
-        days=len(run),
+        days=counted,
         strength=round(statistics.mean(abs(e.z) for e in evidence), 2),
         evidence=evidence,
         summary=summary,
     )
+
+
+def _metric_flags(days: list[ScoredDay], rules: MetricRules) -> list[tuple[date, bool | None]]:
+    """A flag per day. With `average_days` above 1, the flag uses the mean score of the scored
+    days in that many calendar days ending on the day, for changes that accumulate (sleep debt).
+    At least half of those days must have a score."""
+    flags: list[tuple[date, bool | None]] = []
+    for index, day in enumerate(days):
+        if day.z is None:
+            flags.append((day.day, None))
+            continue
+        if rules.average_days <= 1:
+            flags.append((day.day, _beyond(day.z, rules.concern, rules.threshold)))
+            continue
+        recent = [
+            d.z
+            for d in days[max(0, index - rules.average_days + 1) : index + 1]
+            if d.z is not None and (day.day - d.day).days < rules.average_days
+        ]
+        if len(recent) * 2 < rules.average_days:
+            flags.append((day.day, None))
+            continue
+        flags.append((day.day, _beyond(statistics.mean(recent), rules.concern, rules.threshold)))
+    return flags
 
 
 def _pattern_flag(
@@ -196,12 +234,11 @@ def find(person_id: str, scored: dict[Metric, list[ScoredDay]], rules: Rules) ->
     for metric, days in scored.items():
         metric_rules = rules.metrics[metric]
         concern = metric_rules.concern
-        flags = [
-            (d.day, None if d.z is None else _beyond(d.z, concern, metric_rules.threshold))
-            for d in days
-        ]
         side = "above" if concern == "high" else "below"
         description = f"{metric.label} {side} the usual range"
+        if metric_rules.average_days > 1:
+            description += f", averaged over {metric_rules.average_days} days,"
+        flags = _metric_flags(days, metric_rules)
         for run in runs(flags, metric_rules.min_days, metric_rules.max_gap_days):
             found.append(
                 _finding(
@@ -213,6 +250,7 @@ def find(person_id: str, scored: dict[Metric, list[ScoredDay]], rules: Rules) ->
                     metric_rules.min_days,
                     index,
                     description,
+                    lookback=metric_rules.average_days - 1,
                 )
             )
     for pattern in rules.patterns:

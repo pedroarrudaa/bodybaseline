@@ -111,6 +111,34 @@ p001
 
 `--json FILE` writes the same findings, with their evidence, for another system to read. The thresholds, persistence rules and patterns are in the rules file. `--rules FILE` runs with another one.
 
+**Sleep debt.** Sleep debt accumulates, and one night is too noisy to tell. So the sleep rule uses the mean score of the last 7 nights (`average_days` in the rules file), and its evidence includes those nights.
+
+## Detection eval
+
+Measured on 11 December 2026, on 200 synthetic people over 180 days (seed 7), with rules version 2, on an Apple M4 Pro (macOS 15.7, Python 3.12.2):
+
+```bash
+bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/test
+bodybaseline eval data/synthetic/test --out docs/results/detection-2026-12-11.md --json docs/results/detection-2026-12-11.json
+```
+
+All three methods use the same rules: thresholds, persistence and patterns. Only the reference for "usual" changes:
+- **personal:** each person's own baseline, with artefact handling;
+- **personal, no artefact handling:** the same baseline, without the device reset and the travel washout;
+- **population:** one reference for everyone, the cohort's pooled median and spread. This is how a fixed cut-off behaves.
+
+| method | sleep debt found | training overload found | illness onset found | median delay | false alarms per person-month |
+|---|---|---|---|---|---|
+| personal | 45/52 (87 %) | 30/39 (77 %) | 36/37 (97 %) | 3 days | 0.10 |
+| personal, no artefact handling | 45/52 (87 %) | 30/39 (77 %) | 36/37 (97 %) | 3 days | 0.11 |
+| population | 42/52 (81 %) | 9/39 (23 %) | 19/37 (51 %) | 5 days | 0.31 |
+
+- **Personal baselines.** They find training overload and illness onset far more often than a population reference, and earlier, with a third of the false alarms.
+- **Artefact handling.** It does not change detection, but it removes most of the false alarms that devices and travel cause. A new device raised a finding in its first four weeks for 5 of 49 people with the device reset, and for 14 of 49 without it. Travel raised a finding for 0 of 64 people with the washout, and for 4 of 64 without it.
+- **Not generalised.** The rules were tuned on a separate development cohort (seed 1). The numbers above come from seed 7, which tuning never saw.
+
+**Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](docs/results/detection-2026-12-11.md).
+
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).

@@ -1,0 +1,173 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline eval data/synthetic/test --out docs/results/detection-2026-12-11.md --json docs/results/detection-2026-12-11.json",
+  "data": "200 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2"
+ },
+ "results": [
+  {
+   "name": "personal",
+   "description": "own 28-day baseline, device reset and travel washout",
+   "detection": {
+    "sleep_debt": {
+     "detected": 45,
+     "total": 52,
+     "rate": 0.865,
+     "ci95": [
+      0.747,
+      0.933
+     ],
+     "median_delay_days": 6
+    },
+    "training_overload": {
+     "detected": 30,
+     "total": 39,
+     "rate": 0.769,
+     "ci95": [
+      0.617,
+      0.874
+     ],
+     "median_delay_days": 3.0
+    },
+    "illness_onset": {
+     "detected": 36,
+     "total": 37,
+     "rate": 0.973,
+     "ci95": [
+      0.862,
+      0.995
+     ],
+     "median_delay_days": 2.0
+    }
+   },
+   "false_alarms": 119,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.104,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 0,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 5,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 0,
+     "total": 40
+    }
+   },
+   "findings": 316
+  },
+  {
+   "name": "personal, no artefact handling",
+   "description": "own 28-day baseline, no device reset, no travel washout",
+   "detection": {
+    "sleep_debt": {
+     "detected": 45,
+     "total": 52,
+     "rate": 0.865,
+     "ci95": [
+      0.747,
+      0.933
+     ],
+     "median_delay_days": 6
+    },
+    "training_overload": {
+     "detected": 30,
+     "total": 39,
+     "rate": 0.769,
+     "ci95": [
+      0.617,
+      0.874
+     ],
+     "median_delay_days": 3.0
+    },
+    "illness_onset": {
+     "detected": 36,
+     "total": 37,
+     "rate": 0.973,
+     "ci95": [
+      0.862,
+      0.995
+     ],
+     "median_delay_days": 2.0
+    }
+   },
+   "false_alarms": 131,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.114,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 4,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 14,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 0,
+     "total": 40
+    }
+   },
+   "findings": 327
+  },
+  {
+   "name": "population",
+   "description": "one reference for everyone: the cohort's pooled median and spread",
+   "detection": {
+    "sleep_debt": {
+     "detected": 42,
+     "total": 52,
+     "rate": 0.808,
+     "ci95": [
+      0.681,
+      0.892
+     ],
+     "median_delay_days": 6.5
+    },
+    "training_overload": {
+     "detected": 9,
+     "total": 39,
+     "rate": 0.231,
+     "ci95": [
+      0.126,
+      0.383
+     ],
+     "median_delay_days": 4
+    },
+    "illness_onset": {
+     "detected": 19,
+     "total": 37,
+     "rate": 0.514,
+     "ci95": [
+      0.359,
+      0.666
+     ],
+     "median_delay_days": 3
+    }
+   },
+   "false_alarms": 358,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.313,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 10,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 8,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 1,
+     "total": 40
+    }
+   },
+   "findings": 451
+  }
+ ]
+}

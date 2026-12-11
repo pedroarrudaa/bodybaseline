@@ -422,11 +422,28 @@ def write_cohort(people: Iterable[Person], directory: str | Path, seed: int) -> 
     return data_path, truth_path
 
 
-def read_truth(path: str | Path) -> dict[str, list[Scenario]]:
-    """person_id -> scenarios, from a truth.json written by write_cohort."""
+@dataclass(frozen=True)
+class Truth:
+    """What is known about one synthetic person: the period and the scenarios in it."""
+
+    start: date
+    days: int
+    scenarios: tuple[Scenario, ...]
+
+    @property
+    def end(self) -> date:
+        return self.start + timedelta(self.days - 1)
+
+
+def read_truth(path: str | Path) -> dict[str, Truth]:
+    """person_id -> truth, from a truth.json written by write_cohort."""
     document = json.loads(Path(path).read_text(encoding="utf-8"))
     return {
-        person["person_id"]: [Scenario.from_dict(s) for s in person["scenarios"]]
+        person["person_id"]: Truth(
+            start=date.fromisoformat(person["start"]),
+            days=int(person["days"]),
+            scenarios=tuple(Scenario.from_dict(s) for s in person["scenarios"]),
+        )
         for person in document["people"]
     }
 

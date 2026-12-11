@@ -68,7 +68,7 @@ def test_findings_prints_and_writes_json(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "1 people" in text and "recovery_strain@" in text and "spreads" in text
     document = json.loads(report.read_text())
-    assert document["rules"]["version"] == 1
+    assert document["rules"]["version"] == 2
     (person,) = document["people"]
     assert person["findings"] and all(f["evidence"] for f in person["findings"])
 

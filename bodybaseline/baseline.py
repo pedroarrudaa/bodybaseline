@@ -55,11 +55,11 @@ class ScoredDay:
         return self.usual - width * self.spread, self.usual + width * self.spread
 
 
-def _scaled(value: float, scale: str) -> float:
+def to_scale(value: float, scale: str) -> float:
     return math.log(max(value, 1e-9)) if scale == "log" else value
 
 
-def _unscaled(value: float, scale: str) -> float:
+def from_scale(value: float, scale: str) -> float:
     return math.exp(value) if scale == "log" else value
 
 
@@ -88,7 +88,7 @@ def score(series: Series, metric: Metric, rules: Rules) -> list[ScoredDay]:
         if washout_until is not None and day <= washout_until:
             scored.append(ScoredDay(day, metric, obs.value, DayStatus.TIME_ZONE_CHANGE, scale))
             continue
-        value = _scaled(obs.value, scale)
+        value = to_scale(obs.value, scale)
         if len(history) < base.min_history_days:
             status = DayStatus.WARMING_UP
             scored.append(ScoredDay(day, metric, obs.value, status, scale, history=len(history)))
@@ -104,7 +104,7 @@ def score(series: Series, metric: Metric, rules: Rules) -> list[ScoredDay]:
                     value=obs.value,
                     status=DayStatus.SCORED,
                     scale=scale,
-                    usual=_unscaled(centre, scale),
+                    usual=from_scale(centre, scale),
                     spread=spread,
                     history=len(values),
                     z=(value - centre) / spread,

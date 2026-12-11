@@ -34,6 +34,7 @@ class MetricRules:
     threshold: float = 2.0
     min_days: int = 3
     max_gap_days: int = 1
+    average_days: int = 1
 
 
 @dataclass(frozen=True)
@@ -117,9 +118,12 @@ def _metric(data: dict[str, Any], where: str) -> MetricRules:
         threshold=_number(data, "threshold", where, defaults.threshold),
         min_days=_whole(data, "min_days", where, defaults.min_days),
         max_gap_days=_whole(data, "max_gap_days", where, defaults.max_gap_days),
+        average_days=_whole(data, "average_days", where, defaults.average_days),
     )
-    if rules.spread_floor <= 0 or rules.min_days < 1:
-        raise RulesError(f"{where}: spread_floor must be above 0 and min_days at least 1")
+    if rules.spread_floor <= 0 or rules.min_days < 1 or rules.average_days < 1:
+        raise RulesError(
+            f"{where}: spread_floor must be above 0, min_days and average_days at least 1"
+        )
     return rules
 
 
