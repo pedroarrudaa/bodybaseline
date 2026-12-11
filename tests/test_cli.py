@@ -44,7 +44,7 @@ def test_synth_with_a_forced_scenario(tmp_path, capsys):
     out = tmp_path / "one"
     args = ["synth", "--people", "2", "--scenario", "travel", "--out", str(out)]
     assert main(args) == 0
-    assert "travel                2" in capsys.readouterr().out
+    assert "travel                          2" in capsys.readouterr().out
 
 
 def test_baseline_shows_one_person(tmp_path, capsys):

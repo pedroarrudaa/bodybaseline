@@ -17,6 +17,7 @@ from bodybaseline.baseline import DayStatus, ScoredDay
 from bodybaseline.daily import DEFINITIONS, Metric, Series
 from bodybaseline.findings import Analysis, Finding
 from bodybaseline.rules import Rules
+from bodybaseline.safety import RedFlag
 from bodybaseline.synth import Truth
 
 WIDTH, HEIGHT = 880, 230
@@ -68,6 +69,8 @@ p { margin: 0 0 8px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 600;
   font-size: 13px; padding: 1px 8px; border-radius: 999px; background: var(--warning);
   color: #0b0b0b; }
+.chip.critical { background: #dc3c3d; color: #ffffff; }
+.card.flag { border-color: #dc3c3d; }
 table { border-collapse: collapse; width: 100%; font-size: 13px;
   font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
@@ -428,11 +431,23 @@ def _evidence(finding: Finding) -> str:
     )
 
 
+def _flag_card(flag: RedFlag) -> str:
+    placeholder = " &middot; placeholder threshold" if flag.rule.placeholder else ""
+    return (
+        "<div class='card flag'><div class='finding-head'><span class='chip critical'>"
+        f"&#9888; Red flag</span><h3>{_e(flag.rule.describe().capitalize())}</h3>"
+        f"<span class='muted'>{flag.start} to {flag.end} &middot; confirmed "
+        f"{flag.confirmed_on} &middot; <code>{_e(flag.rule.id)}</code>{placeholder}</span></div>"
+        "<p>Advice is replaced by the fixed message from the safety rules.</p></div>"
+    )
+
+
 def render(
     analysis: Analysis,
     series: dict[Metric, Series],
     rules: Rules,
     truth: Truth | None = None,
+    red_flags: Sequence[RedFlag] = (),
 ) -> str:
     """The report for one person as a complete HTML page."""
     every_day = [d.day for days in analysis.scored.values() for d in days]
@@ -451,6 +466,8 @@ def render(
         )
     else:
         cards = "<div class='card'><p>No lasting deviation from the usual range.</p></div>"
+
+    flag_cards = "".join(_flag_card(f) for f in red_flags)
 
     sections = []
     for metric in ORDER:
@@ -492,6 +509,7 @@ def render(
 <div class="notice"><p><strong>Not a medical device.</strong> Findings describe changes in the
 data against this person's own usual range. They do not diagnose and are not medical
 advice.{_e(synthetic)}</p></div>
+{"<h2>Red flags</h2>" + flag_cards if red_flags else ""}
 <h2>Findings</h2>
 {cards}
 {_legend(truth is not None)}

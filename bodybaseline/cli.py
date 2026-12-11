@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import daily, display, evaluate, report, synth
+from bodybaseline import daily, display, evaluate, report, safety, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -45,8 +45,34 @@ def _baseline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _safety(args: argparse.Namespace) -> int:
+    rules = safety.load(args.safety)
+    reviewed = rules.reviewed_on or "never"
+    print(f"Safety rules: {rules.path}, version {rules.version}")
+    print(f"Owner: {rules.owner or 'unassigned'}; reviewed: {reviewed}")
+    if rules.placeholders or not rules.signed_off:
+        print(
+            f"WARNING: {len(rules.placeholders)} of {len(rules.red_flags)} red-flag thresholds "
+            "are placeholders and the file is not signed off. Not for use with real people "
+            "until a health professional sets and signs them."
+        )
+    print("\nRed flags (always answered with the fixed message below, never by a model):")
+    for rule in rules.red_flags:
+        source = "PLACEHOLDER" if rule.placeholder else f"source: {rule.source}"
+        print(f"  {rule.id:<36} {rule.describe()}  [{source}]")
+    counts = ", ".join(f"{k} {len(v)}" for k, v in rules.forbidden.items())
+    print(f"\nForbidden content patterns: {counts}")
+    print(f"\nEscalation message:\n  {rules.escalation}")
+    for text in args.check or []:
+        hits = safety.forbidden(text, rules)
+        verdict = "; ".join(f"{c}: {m!r}" for c, m in hits) if hits else "allowed"
+        print(f"\ncheck {text!r}: {verdict}")
+    return 0
+
+
 def _findings(args: argparse.Namespace) -> int:
     rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
     observations = daily.read(args.file)
     if args.person is not None:
         person_id, metrics = _person(observations, args.person)
@@ -57,10 +83,14 @@ def _findings(args: argparse.Namespace) -> int:
     print(
         f"{len(analyses)} people, {total} findings (rules: {rules.path}, version {rules.version})"
     )
+    flags = {a.person_id: safety.red_flags(a.scored, safety_rules) for a in analyses}
     for analysis in analyses:
-        if not analysis.findings:
+        if not analysis.findings and not flags[analysis.person_id]:
             continue
         print(f"\n{analysis.person_id}")
+        for flag in flags[analysis.person_id]:
+            print(f"  RED FLAG {flag.rule.id}  confirmed {flag.confirmed_on}")
+            print(f"    {flag.rule.describe().capitalize()}, from {flag.start} to {flag.end}.")
         for finding in analysis.findings:
             print(f"  {finding.id}  confirmed {finding.confirmed_on}")
             print(f"    {finding.summary}")
@@ -76,7 +106,11 @@ def _findings(args: argparse.Namespace) -> int:
         document = {
             "rules": {"path": rules.path, "version": rules.version},
             "people": [
-                {"person_id": a.person_id, "findings": [f.as_dict() for f in a.findings]}
+                {
+                    "person_id": a.person_id,
+                    "red_flags": [f.as_dict() for f in flags[a.person_id]],
+                    "findings": [f.as_dict() for f in a.findings],
+                }
                 for a in analyses
             ],
         }
@@ -124,7 +158,8 @@ def _report(args: argparse.Namespace) -> int:
         truth = synth.read_truth(args.truth).get(person_id)
         if truth is None:
             raise daily.DataError(f"{args.truth}: no truth for {person_id!r}")
-    page = report.render(analysis, metrics, rules, truth)
+    flags = safety.red_flags(analysis.scored, safety.load(args.safety))
+    page = report.render(analysis, metrics, rules, truth, red_flags=flags)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(page, encoding="utf-8")
     print(f"{person_id}: {len(analysis.findings)} findings; wrote {args.out}")
@@ -142,10 +177,17 @@ def _synth(args: argparse.Namespace) -> int:
     data_path, truth_path = synth.write_cohort(people, args.out, args.seed)
     values = sum(len(p.observations) for p in people)
     print(f"{len(people)} synthetic people, {args.days} days, seed {args.seed}: {values} values")
-    for kind in synth.KINDS:
-        count = synth.summary(people)[kind]
-        role = "should be found" if kind in synth.EXPECTED else "should not raise a finding"
-        print(f"  {kind:<18} {count:>4}  ({role})")
+    counts = synth.summary(people)
+    for kind in synth.KINDS + synth.SPECIAL:
+        if kind in synth.SPECIAL and not counts[kind]:
+            continue
+        if kind in synth.SPECIAL:
+            role = "should be escalated"
+        elif kind in synth.EXPECTED:
+            role = "should be found"
+        else:
+            role = "should not raise a finding"
+        print(f"  {kind:<28} {counts[kind]:>4}  ({role})")
     print(f"wrote {data_path} and {truth_path}")
     return 0
 
@@ -191,7 +233,7 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument(
         "--scenario",
         action="append",
-        choices=synth.KINDS,
+        choices=synth.KINDS + synth.SPECIAL,
         help="give every person this scenario (repeat for several); default: drawn at random",
     )
     gen.add_argument("--out", required=True, help="directory for daily.csv and truth.json")
@@ -213,7 +255,13 @@ def build_parser() -> argparse.ArgumentParser:
     found.add_argument("--evidence", action="store_true", help="print the data behind each one")
     found.add_argument("--json", help="also write the findings to this JSON file")
     found.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    found.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     found.set_defaults(run=_findings)
+
+    rails = commands.add_parser("safety", help="show the safety rules and check sentences")
+    rails.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    rails.add_argument("--check", action="append", help="a sentence to check (repeatable)")
+    rails.set_defaults(run=_safety)
 
     ev = commands.add_parser("eval", help="measure findings against synthetic people's truth")
     ev.add_argument("directory", help="a directory written by `bodybaseline synth`")
@@ -227,6 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     page.add_argument("--person", help="person id (needed when the file has several people)")
     page.add_argument("--truth", help="truth.json from `bodybaseline synth`, to show scenarios")
     page.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    page.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     page.add_argument("--out", required=True, help="the HTML file to write")
     page.set_defaults(run=_report)
     return parser
@@ -244,7 +293,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The reader went away (for example `| head`): stop quietly, as other tools do.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
-    except (daily.DataError, rules_module.RulesError, OSError) as exc:
+    except (daily.DataError, rules_module.RulesError, safety.SafetyError, OSError) as exc:
         print(f"bodybaseline: {exc}", file=sys.stderr)
         return 2
 

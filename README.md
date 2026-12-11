@@ -139,6 +139,24 @@ All three methods use the same rules: thresholds, persistence and patterns. Only
 
 **Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](docs/results/detection-2026-12-11.md).
 
+## Safety rules
+
+Clinical rules live in their own file, [bodybaseline/rules/safety.toml](bodybaseline/rules/safety.toml). It is meant to be written, reviewed and signed off by a qualified health professional for the product it is used in. The file ships with **placeholders**: every clinical threshold says so, and the tool warns about it until a professional replaces them with values and sources.
+
+- **Red flags.** A red flag is a pattern such as a resting heart rate above an absolute level on several days. It never reaches a model. It always produces the same fixed message: talk to a doctor, and call emergency services for urgent symptoms. Absolute thresholds apply from the first day, before any baseline exists. An off-wrist reading of 0 is never read as a low pulse.
+- **Forbidden content.** Patterns for diagnosis, medication, dosage and false reassurance. Advice that matches any of them is not shown.
+
+```console
+$ bodybaseline safety --check "You may have an infection, take 400 mg of ibuprofen."
+Safety rules: bodybaseline/rules/safety.toml, version 1
+Owner: unassigned; reviewed: never
+WARNING: 4 of 4 red-flag thresholds are placeholders and the file is not signed off. Not for use with real people until a health professional sets and signs them.
+...
+check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You may have'; diagnosis: 'infection'; medication: 'ibuprofen'; dosage: '400 mg'
+```
+
+`bodybaseline findings` and `bodybaseline report` list red flags before the findings.
+
 ## Report
 
 `bodybaseline report` writes one self-contained HTML page per person. It needs no network and fits in an e-mail attachment:

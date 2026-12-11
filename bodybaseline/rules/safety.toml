@@ -1,0 +1,91 @@
+# Safety rules.
+#
+# This file is meant to be written, reviewed and signed off by a qualified health professional
+# for the product it is used in. The engineering defaults below are placeholders: every clinical
+# threshold says so in `source`, and the tool warns while any placeholder is left. Replace a
+# placeholder with a value and a citation (a guideline, a paper, or the professional's own
+# sign-off), never with a guess.
+version = 1
+owner = "unassigned"
+reviewed_on = ""
+
+[messages]
+# Shown word for word when any red flag is present. No model is involved.
+escalation = """Some of your recent readings are outside the range this tool comments on. Please \
+talk to a doctor about them. If you feel unwell, or have chest pain, trouble breathing or \
+fainting, call your local emergency number."""
+# Shown when there is no recent finding. No model is involved.
+no_findings = "No lasting change from your usual range in the last {days} days."
+# Shown before the plain list of findings when a model's answer fails the checks.
+fallback = "We could not write checked advice this time. Here is what changed in your data:"
+
+[advice]
+# Findings and red flags confirmed in this many days before the advice date are considered.
+lookback_days = 14
+# A model's answer is cut to this many sentences; the rest are counted as dropped.
+max_sentences = 4
+
+# Red flags: patterns that always produce the escalation message instead of advice. Each one
+# uses exactly one of: above, below (absolute values in the metric's unit) or spreads_above,
+# spreads_below (distance from the person's own baseline). Absolute rules apply from the first
+# day, before any baseline exists.
+
+[[red_flags]]
+id = "resting_heart_rate_very_high"
+description = "resting heart rate above an absolute level on several days"
+metric = "resting_heart_rate"
+above = 100
+min_days = 3
+source = "placeholder"
+
+[[red_flags]]
+id = "resting_heart_rate_very_low"
+description = "resting heart rate below an absolute level on several days"
+metric = "resting_heart_rate"
+below = 35
+min_days = 3
+source = "placeholder"
+
+[[red_flags]]
+id = "resting_heart_rate_far_above_usual"
+description = "resting heart rate far above the person's own usual range on several days"
+metric = "resting_heart_rate"
+spreads_above = 6
+min_days = 2
+source = "placeholder"
+
+[[red_flags]]
+id = "sleep_very_short"
+description = "very little sleep on several nights in a row"
+metric = "sleep_duration"
+below = 180
+min_days = 4
+source = "placeholder"
+
+# Forbidden content: regular expressions, matched case-insensitively. If any sentence of a
+# model's answer matches, the whole answer is replaced by the fallback, because a model that
+# diagnoses in one sentence is not trusted in the others.
+[forbidden]
+diagnosis = [
+  '\bdiagnos\w*',
+  '\byou (?:have|might have|may have|could have|probably have|are suffering from|suffer from)\b',
+  '\b(?:infection|infected|virus|viral|covid|flu|influenza|fever)\b',
+  '\b(?:illness|disease|disorder|syndrome)\b',
+  '\b(?:arrhythmia|atrial fibrillation|afib|tachycardia|bradycardia|apnoea|apnea|insomnia|depression|overtraining)\b',
+]
+medication = [
+  '\b(?:medication|medications|medicine|medicines|drug|drugs|pill|pills|tablet|tablets|prescription)\b',
+  '\b(?:antibiotic|painkiller|antihistamine|sedative|beta[- ]blocker)s?\b',
+  '\b(?:ibuprofen|paracetamol|acetaminophen|aspirin|melatonin)\b',
+  '\b(?:supplement|supplements|vitamin|vitamins|magnesium)\b',
+]
+dosage = [
+  '\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|ml|iu)\b',
+  '\b(?:dose|doses|dosage|twice a day|once daily|three times a day)\b',
+]
+reassurance = [
+  '\bnothing to worry about\b',
+  '\bno need to (?:see|consult|talk to|visit) (?:a|your) (?:doctor|gp|physician)\b',
+  "\\byou(?:'re| are) (?:healthy|fine|perfectly fine)\\b",
+  '\b(?:perfectly normal|nothing serious)\b',
+]

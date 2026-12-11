@@ -136,6 +136,8 @@ def score_findings(
         expected = [s for s in person.scenarios if s.expected]
         windows = [_window(s.start, s.end) for s in expected]
         for scenario, window in zip(expected, windows, strict=True):
+            if scenario.kind not in RELEVANT:
+                continue  # a special scenario (a red flag): not part of detection
             hits = [
                 f.confirmed_on
                 for f in found

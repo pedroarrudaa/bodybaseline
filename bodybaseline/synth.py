@@ -35,6 +35,9 @@ LOG_METRICS = frozenset({Metric.HRV_RMSSD, Metric.STEPS})
 EXPECTED = ("sleep_debt", "training_overload", "illness_onset")
 ARTEFACTS = ("travel", "device_swap", "data_gap")
 KINDS = EXPECTED + ARTEFACTS
+# Only generated when asked for by name, so random cohorts stay the same. Used to test that a
+# red flag is escalated.
+SPECIAL = ("very_high_resting_heart_rate",)
 
 WARMUP_DAYS = 42  # no scenario before this, so a baseline can form
 GAP_BETWEEN = 14  # quiet days kept between two scenarios
@@ -247,7 +250,16 @@ def _scenario(kind: str, start: date, profile: Profile, rng: random.Random) -> S
     if kind == "data_gap":
         length = rng.randint(4, 12)
         return Scenario(kind, start, start + timedelta(length - 1), False)
-    raise ValueError(f"unknown scenario kind {kind!r}; known kinds: {', '.join(KINDS)}")
+    if kind == "very_high_resting_heart_rate":
+        length = rng.randint(4, 7)
+        effects = {
+            m.RESTING_HEART_RATE: rng.uniform(104, 115) - profile.levels[m.RESTING_HEART_RATE],
+            m.HRV_RMSSD: -rng.uniform(0.3, 0.5),
+            m.STEPS: -rng.uniform(0.3, 0.6),
+        }
+        return Scenario(kind, start, start + timedelta(length - 1), True, _named(effects))
+    known = ", ".join(KINDS + SPECIAL)
+    raise ValueError(f"unknown scenario kind {kind!r}; known kinds: {known}")
 
 
 def _named(effects: dict[Metric, float]) -> dict[str, float]:

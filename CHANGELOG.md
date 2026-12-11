@@ -14,6 +14,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Detection eval: three methods on the same people and rules (personal, personal without artefact handling, population reference), with detection per scenario and its 95 % Wilson interval, median delay, false alarms per person-month and artefacts that raised a finding. `bodybaseline eval` writes the report with its date, command, data and machine.
 - Rules can average a metric's score over several days (`average_days`), for changes that accumulate such as sleep debt.
 - `bodybaseline report` writes one person's report as a self-contained HTML page. It shows the findings with their evidence, then each metric against the usual range with finding periods, device and time-zone changes, a hover readout, a table view and dark mode.
+- Safety rules in their own file, meant for a health professional: red flags that always produce a fixed escalation message, and forbidden-content patterns (diagnosis, medication, dosage, false reassurance). Every clinical threshold ships as a placeholder and the tool says so. `bodybaseline safety` shows the rules and checks sentences; `findings` and `report` list red flags.
+- A `very_high_resting_heart_rate` scenario, generated only when asked for by name, to test escalation.
 
 ### Changed
 
