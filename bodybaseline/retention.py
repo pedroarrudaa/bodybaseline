@@ -23,7 +23,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from bodybaseline import erase
+from bodybaseline import erase, store
 from bodybaseline.erase import (
     ADVICE,
     CONSENT,
@@ -234,14 +234,14 @@ def remove(path: Path, kind: str, first: date) -> None:
     if kind in WHOLE_FILE:
         path.unlink()
     elif kind == DAILY and path.suffix.lower() == ".csv":
-        erase.rewrite_csv(path, lambda row: (_day(row.get("day")) or first) < first)
+        store.rewrite_csv(path, lambda row: (_day(row.get("day")) or first) < first)
     elif kind == DAILY:
         document = erase._json(path)
         rows = erase._list(document, kind)
         rows[:] = [
             r for r in rows if not (isinstance(r, dict) and (_day(r.get("day")) or first) < first)
         ]
-        erase._replace(path, json.dumps(document, indent=1) + "\n")
+        store.replace(path, json.dumps(document, indent=1) + "\n")
 
 
 def prune(
@@ -253,7 +253,7 @@ def prune(
     items = []
     for path in erase.files(paths):
         kind, unit, reason = erase.classify(path)
-        items.append(Item(path, kind, reason, unit, before=erase._sha256(path)))
+        items.append(Item(path, kind, reason, unit, before=store.sha256(path)))
     for item in items:
         if item.kind is None:
             continue
@@ -278,7 +278,7 @@ def prune(
             item.left, item.undated, item.after = 0, 0, None
             continue
         try:
-            item.after = erase._sha256(item.path)
+            item.after = store.sha256(item.path)
             item.left, item.undated = ages(item.path, item.kind, first)
         except UNREADABLE:
             item.left = None

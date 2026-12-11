@@ -25,12 +25,9 @@ what keeps those unreadable.
 from __future__ import annotations
 
 import csv
-import hashlib
-import io
 import json
 import os
-import shutil
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -38,7 +35,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from bodybaseline import consent, daily, llm
+from bodybaseline import consent, daily, llm, store
 from bodybaseline.advice import PAYLOAD_SCHEMA, advise, system_prompt
 from bodybaseline.findings import FINDINGS_SCHEMA, analyse_person
 from bodybaseline.rules import Rules
@@ -212,10 +209,6 @@ def _json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 @dataclass(frozen=True)
 class Match:
     """How a recording row is told apart: by a random mark from a subjects map, or by a prompt
@@ -304,51 +297,20 @@ def count(path: Path, kind: str, person_id: str, match: Match) -> int:
     raise ValueError(f"unknown kind {kind!r}")
 
 
-def _replace(path: Path, text: str) -> None:
-    """Write `text` over `path` in one step, keeping its permissions: a crash leaves the old file
-    or the new one, never half of each."""
-    temporary = path.with_name(f".{path.name}.erasing")
-    try:
-        with temporary.open("w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        shutil.copymode(path, temporary)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
-def rewrite_csv(path: Path, drop: Callable[[dict[str, str]], bool]) -> None:
-    """Write the CSV again without the rows `drop` picks, keeping the header, the other rows as
-    they were and the line ending."""
-    raw = path.read_bytes()
-    ending = "\r\n" if b"\r\n" in raw else "\n"
-    reader = csv.reader(io.StringIO(raw.decode("utf-8"), newline=""))
-    header = next(reader)
-    names = [h.strip() for h in header]
-    rows = [r for r in reader if not drop(dict(zip(names, r, strict=False)))]
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator=ending)
-    writer.writerow(header)
-    writer.writerows(rows)
-    _replace(path, buffer.getvalue())
-
-
 def remove(path: Path, kind: str, person_id: str, match: Match) -> None:
     if kind in WHOLE_FILE:
         path.unlink()
     elif kind == DAILY and path.suffix.lower() == ".csv":
-        rewrite_csv(path, lambda row: _theirs(row, person_id))
+        store.rewrite_csv(path, lambda row: _theirs(row, person_id))
     elif kind in JSON_LISTS:
         document = _json(path)
         items = _list(document, kind)
         items[:] = [item for item in items if not _theirs(item, person_id)]
-        _replace(path, json.dumps(document, indent=1) + "\n")
+        store.replace(path, json.dumps(document, indent=1) + "\n")
     elif kind == RECORDING:
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         kept = [line for line in lines if not (line.strip() and match.theirs(json.loads(line)))]
-        _replace(path, "".join(kept))
+        store.replace(path, "".join(kept))
 
 
 def files(paths: Sequence[str | Path]) -> list[Path]:
@@ -486,7 +448,7 @@ def erase(
     items = []
     for path in files(paths):
         kind, unit, reason = classify(path)
-        items.append(Item(path, kind, reason, unit, before=_sha256(path)))
+        items.append(Item(path, kind, reason, unit, before=store.sha256(path)))
     rebuilt, how = recording_keys(items, person_id, rules, safety_rules)
     if how:
         mine, others, by_mark = marks(items, person_id)
@@ -519,7 +481,7 @@ def erase(
             item.left, item.after = 0, None
             continue
         try:
-            item.after = _sha256(item.path)
+            item.after = store.sha256(item.path)
             item.left = count(item.path, item.kind, person_id, match)
             if item.kind == RECORDING:
                 rows = _jsonl(item.path)

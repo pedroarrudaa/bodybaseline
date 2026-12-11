@@ -184,7 +184,7 @@ def test_a_failed_write_leaves_the_old_file(store, monkeypatch):
     done = retention.prune([data], keep_days=30, today=last)
     (item,) = done.items
     assert item.error == "could not be changed (OSError)" and not done.complete
-    assert sha(data) == before and not list(folder.glob(".*erasing"))
+    assert sha(data) == before and not list(folder.glob(".*writing*"))
 
 
 def test_each_command_keeps_the_others_receipt(store, tmp_path):

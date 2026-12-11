@@ -111,7 +111,7 @@ def test_recorded_answers_from_the_persons_data_are_matched(tmp_path):
     assert code == 0 and "1 row removed" in out
     assert result.recording.read_text() == ""
     assert stat.S_IMODE(os.stat(result.data).st_mode) == 0o600  # permissions are kept
-    assert not list(result.directory.glob(".*erasing"))
+    assert not list(result.directory.glob(".*writing*"))
 
 
 def test_rows_left_in_a_recording_keep_the_erasure_incomplete(tmp_path):
@@ -178,7 +178,7 @@ def test_a_failed_write_leaves_the_old_file(store, monkeypatch):
     monkeypatch.setattr(erase.os, "replace", broken)
     with pytest.raises(OSError):
         erase.remove(data, erase.DAILY, "p001", erase.Match())
-    assert sha(data) == before and not list(store.glob(".*erasing"))
+    assert sha(data) == before and not list(store.glob(".*writing*"))
 
 
 def test_an_earlier_receipt_is_kept(store, tmp_path):
