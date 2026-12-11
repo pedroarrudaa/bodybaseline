@@ -201,7 +201,17 @@ def test_the_prompt_does_not_change_while_the_findings_do_not(ill):
 
 
 def test_numbers_are_normalised():
-    assert advice.numbers("8,123 steps on 02 days, 6.50 h") == {"8123", "2", "6.5"}
+    assert advice.numbers("8,123 steps on 02 days, 6.50 h, between 2026-02-21 and 2026-02-23") == {
+        "8123",
+        "2",
+        "6.5",
+        "2026-02-21",
+        "2026-02-23",
+    }
+
+
+def test_a_date_does_not_support_a_loose_number():
+    assert "9" not in advice.numbers("on 3 days between 2026-04-09 and 2026-04-11")
 
 
 def test_only_data_up_to_the_advice_date_is_used(ill):

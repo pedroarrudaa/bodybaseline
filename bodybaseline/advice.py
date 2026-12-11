@@ -75,6 +75,7 @@ if the change goes on or they feel unwell.
 supplements or doses. Do not tell the person they are fine or that there is nothing to worry \
 about."""
 
+DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 THOUSANDS = re.compile(r",(?=\d{3}(?!\d))")
 
@@ -154,9 +155,13 @@ class Advice:
 
 
 def numbers(text: str) -> set[str]:
-    """The numbers in a text, normalised so that 8,123 and 8123, or 02 and 2, are the same."""
-    found = set()
-    for token in NUMBER.findall(text):
+    """The numbers in a text, normalised so that 8,123 and 8123, or 02 and 2, are the same.
+
+    An ISO date counts as one token, so a date in a finding cannot make a loose number such as
+    the 9 in "sleep 9 hours" look supported.
+    """
+    found = set(DATE.findall(text))
+    for token in NUMBER.findall(DATE.sub(" ", text)):
         try:
             found.add(format(Decimal(THOUSANDS.sub("", token)).normalize(), "f"))
         except InvalidOperation:
