@@ -141,7 +141,7 @@ class Advice:
             "as_of": self.as_of.isoformat(),
             "kind": self.kind,
             "text": self.text,
-            "findings": [f.id for f in self.findings],
+            "findings": [f.as_dict() for f in self.findings],
             "red_flags": [f.as_dict() for f in self.red_flags],
             "sentences": [s.as_dict() for s in self.sentences],
             "dropped": [d.as_dict() for d in self.dropped],

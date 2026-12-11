@@ -261,7 +261,9 @@ def test_advise_command(tmp_path, capsys):
     assert main(["advise", str(data), *as_of, "--json", str(tmp_path / "a.json")]) == 0
     out = capsys.readouterr().out
     assert "advice as of 2026-02-25: fallback" in out and "note: no model was configured" in out
-    (fid,) = json.loads((tmp_path / "a.json").read_text())["findings"]
+    (finding,) = json.loads((tmp_path / "a.json").read_text())["findings"]
+    fid = finding["id"]
+    assert finding["evidence"] and finding["summary"]
 
     # Record a scripted answer, then replay it through the command.
     recording = tmp_path / "rec.jsonl"
