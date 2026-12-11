@@ -14,3 +14,4 @@ dist/
 # Real health data never enters the repository, and generated data is rebuilt from
 # its command.
 data/
+bodybaseline-demo/

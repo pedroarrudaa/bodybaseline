@@ -14,12 +14,43 @@ Collecting wearable data is largely solved: open-source and commercial APIs unif
 
 bodybaseline addresses each one in code, and measures how well it does.
 
-## What it will do
+## What it does
 
 1. **Personal baselines.** For each person and each metric, a robust estimate of their usual level and spread over recent weeks. One odd day does not move it, and gaps, device changes and time-zone shifts are handled explicitly.
 2. **Findings with evidence.** Deviations become structured findings, for example "resting heart rate 8 bpm above your 28-day baseline for 4 days in a row". Each finding lists the data points behind it. This step is deterministic code, with no model involved.
 3. **Advice inside rails.** A language model writes advice from the findings only. Code checks that every sentence cites a finding, blocks diagnosis, medication and dosage, and turns red-flag patterns into a plain "talk to a doctor" message instead of advice. The red-flag and content rules live in a separate file meant for a health professional to own.
 4. **Measured on synthetic people.** A seeded generator creates people with known scenarios: accumulated sleep debt, training overload, the start of an illness, travel across time zones, a device swap, days without data. Because the truth is known, the project reports detections, false alarms per person per month, detection delay, citation validity, safety-rule violations and cost.
+
+## Try it
+
+One command runs everything on one synthetic person and opens the report in your browser. It needs no network and no API key: the model's answer was recorded once, and the demo replays it.
+
+```bash
+git clone https://github.com/pedroarrudaa/bodybaseline.git && cd bodybaseline
+python3.12 -m venv .venv && .venv/bin/pip install -e .
+.venv/bin/bodybaseline demo
+```
+
+```text
+bodybaseline demo: one synthetic person, with no network and no API key
+
+1. Data      p001, 694 values on 180 days: bodybaseline-demo/daily.csv
+             known scenarios, in truth.json: illness onset 2026-02-21 to 2026-02-25, device swap 2026-05-05 to 2026-06-01
+2. Findings  on 2026-02-25, 2 in the last 14 days: steps_low@2026-02-21, recovery_strain@2026-02-23
+3. Decision  advice, from the answer claude-opus-5 gave once and that is replayed here; the checks kept 4 of 4 sentences
+4. Report    bodybaseline-demo/report.html (opened in your browser)
+             the JSON a product would receive: bodybaseline-demo/advice.json
+
+Each step by hand:
+  bodybaseline findings bodybaseline-demo/daily.csv --evidence
+  bodybaseline advise bodybaseline-demo/daily.csv --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl
+  bodybaseline report bodybaseline-demo/daily.csv --truth bodybaseline-demo/truth.json --as-of 2026-02-25 --replay bodybaseline-demo/advice-demo.jsonl --out bodybaseline-demo/report.html
+```
+
+- **What it writes,** all in `bodybaseline-demo/`: the person's data and the scenarios it was generated with, the recorded answer, the JSON a product would receive, and the [report](#report). `--out` picks another folder, and `--no-open` leaves the browser closed.
+- **The run above:** 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.6 s. The same command also ran from a wheel installed in a clean environment, with no copy of this repository and without the `anthropic` package.
+
+![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](docs/img/report-demo.png)
 
 ## Daily data
 
@@ -106,7 +137,9 @@ observations = daily.read("data/synthetic/demo/daily.csv")  # or your own daily.
 thresholds, safety_rules = rules.load(), safety.load()  # the shipped files, or your own paths
 (person,) = analyse(observations, thresholds)  # one analysis per person in the data
 
-backend = llm.ReplayBackend("recordings/advice-demo.jsonl")  # llm.AnthropicBackend() for live calls
+backend = llm.ReplayBackend(
+    "bodybaseline/recordings/advice-demo.jsonl"
+)  # or llm.AnthropicBackend()
 result = advice.advise(person, thresholds, safety_rules, backend, as_of=date(2026, 2, 25))
 
 payload = result.as_dict()  # plain data, ready for json.dumps: what to show and why
@@ -264,7 +297,7 @@ The model sees each finding's id, metrics, summary, and whether it is still ongo
 The answer below was recorded once and replays offline:
 
 ```console
-$ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay recordings/advice-demo.jsonl
+$ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl
 p001, advice as of 2026-02-25: advice
   findings considered: steps_low@2026-02-21, recovery_strain@2026-02-23
   model claude-opus-5: 3,552 input and 1,125 output tokens, 15.0 s
@@ -275,7 +308,7 @@ Since both changes have passed, a sensible approach is to keep a regular sleep r
 Keep noticing how you feel day to day, and talk to a doctor if these patterns come back, carry on, or you feel unwell.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
 ```
 
-- **The recording.** Made on 2026-12-11 with `--backend claude-cli --record recordings/advice-demo.jsonl` on an Apple M4 Pro. The data is the demo person from [Personal baselines](#personal-baselines): seed 7, with an illness scenario from 2026-02-21 to 2026-02-25.
+- **The recording.** Made on 2026-12-11 with `--backend claude-cli --record` on an Apple M4 Pro. It ships inside the package, so `bodybaseline demo` works after installing. The data is the demo person from [Personal baselines](#personal-baselines): seed 7, with an illness scenario from 2026-02-21 to 2026-02-25.
 - **The numbers.** The token counts and the seconds are that one call's. They are not an average, and the cost per person is measured in the advice eval.
 - **A red flag.** For a person generated with `--scenario very_high_resting_heart_rate`, the same command prints the escalation message and calls no model:
 
@@ -346,7 +379,7 @@ How to read it:
 
 ```bash
 bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json \
-  --as-of 2026-02-25 --replay recordings/advice-demo.jsonl --out data/reports/demo.html
+  --as-of 2026-02-25 --replay bodybaseline/recordings/advice-demo.jsonl --out data/reports/demo.html
 ```
 
 - **Only what was known that day.** The page uses the data up to `--as-of` (default: the last day with data), as the advice does. Later days are not drawn.
@@ -359,13 +392,11 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 
 The model options are the same as for `advise`. Without one, a red flag and "no recent finding" show as they would in a product, and recent findings show the fallback.
 
-![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](docs/img/report-demo.png)
-
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. The report shows what the engine decided for a person and why. Next is a one-command demo, so a product team can try it with nothing to set up. Privacy comes after that.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Next is privacy: consent, erasure, no health values in logs, and retention.
 
 ## Development
 

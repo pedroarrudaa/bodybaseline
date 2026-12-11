@@ -23,8 +23,9 @@ def test_use_it_from_your_code(tmp_path, monkeypatch):
     synth = ["synth", "--people", "1", "--scenario", "illness_onset", "--scenario", "device_swap"]
     with contextlib.redirect_stdout(io.StringIO()):
         assert main([*synth, "--out", str(demo)]) == 0
-    (tmp_path / "recordings").mkdir()
-    shutil.copy(ROOT / "recordings" / "advice-demo.jsonl", tmp_path / "recordings")
+    recordings = tmp_path / "bodybaseline" / "recordings"
+    recordings.mkdir(parents=True)
+    shutil.copy(ROOT / "bodybaseline" / "recordings" / "advice-demo.jsonl", recordings)
     monkeypatch.chdir(tmp_path)
 
     printed = io.StringIO()

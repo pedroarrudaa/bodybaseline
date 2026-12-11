@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+import webbrowser
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -14,6 +15,7 @@ from bodybaseline import (
     advice,
     advice_eval,
     daily,
+    demo,
     display,
     evaluate,
     llm,
@@ -324,6 +326,49 @@ def _synth(args: argparse.Namespace) -> int:
     return 0
 
 
+def _demo(args: argparse.Namespace) -> int:
+    result = demo.run(args.out)
+    shown, folder = result.advice, result.directory
+    days = len({o.day for o in daily.read(result.data)})
+    known = ", ".join(f"{s.kind.replace('_', ' ')} {s.start} to {s.end}" for s in result.scenarios)
+    found = ", ".join(f.id for f in shown.findings) or "none"
+    if shown.kind == advice.ADVICE:
+        total = len(shown.sentences) + len(shown.dropped)
+        decision = (
+            f"advice, from the answer {shown.model} gave once and that is replayed here; "
+            f"the checks kept {len(shown.sentences)} of {total} sentences"
+        )
+    else:
+        decision = f"{shown.kind}: {shown.note or 'see the report'}"
+    print("bodybaseline demo: one synthetic person, with no network and no API key\n")
+    print(f"1. Data      {shown.person_id}, {result.values:,} values on {days} days: {result.data}")
+    print(f"             known scenarios, in {result.truth.name}: {known}")
+    lookback = safety.load().lookback_days
+    print(
+        f"2. Findings  on {shown.as_of}, {len(shown.findings)} in the last {lookback} days: {found}"
+    )
+    print(f"3. Decision  {decision}")
+    opened = False
+    if not args.no_open:
+        opened = webbrowser.open(result.report.resolve().as_uri())
+    where = " (opened in your browser)" if opened else ""
+    print(f"4. Report    {result.report}{where}")
+    print(f"             the JSON a product would receive: {result.payload}")
+    if shown.kind != advice.ADVICE:
+        print(
+            "\nnote: the recorded answer did not match this data, so the report shows the fallback"
+        )
+    replay = f"--as-of {shown.as_of} --replay {result.recording}"
+    print("\nEach step by hand:")
+    print(f"  bodybaseline findings {result.data} --evidence")
+    print(f"  bodybaseline advise {result.data} {replay}")
+    print(
+        f"  bodybaseline report {result.data} --truth {result.truth} {replay} "
+        f"--out {folder / 'report.html'}"
+    )
+    return 0
+
+
 def _fetch(args: argparse.Namespace) -> int:
     key = os.environ.get(openwearables.KEY_VARIABLE, "")
     client = openwearables.Client(args.url, key)
@@ -373,6 +418,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Personal baselines from wearable data. Not a medical device.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+
+    show = commands.add_parser(
+        "demo", help="run everything on one synthetic person and open the report (no network)"
+    )
+    show.add_argument("--out", default="bodybaseline-demo", help="folder to write to")
+    show.add_argument("--no-open", action="store_true", help="do not open the report")
+    show.set_defaults(run=_demo)
 
     pull = commands.add_parser(
         "fetch",

@@ -23,6 +23,7 @@ include = ["bodybaseline*"]
 
 [tool.setuptools.package-data]
 "bodybaseline.rules" = ["*.toml"]
+"bodybaseline" = ["recordings/*.jsonl"]
 
 [tool.ruff]
 line-length = 100
