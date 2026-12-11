@@ -10,7 +10,18 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from bodybaseline import advice, advice_eval, daily, display, evaluate, llm, report, safety, synth
+from bodybaseline import (
+    advice,
+    advice_eval,
+    daily,
+    display,
+    evaluate,
+    llm,
+    openwearables,
+    report,
+    safety,
+    synth,
+)
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
 from bodybaseline.findings import analyse, analyse_person
@@ -313,6 +324,26 @@ def _synth(args: argparse.Namespace) -> int:
     return 0
 
 
+def _fetch(args: argparse.Namespace) -> int:
+    key = os.environ.get(openwearables.KEY_VARIABLE, "")
+    client = openwearables.Client(args.url, key)
+    fetched = openwearables.fetch(
+        client, args.user, args.start, args.end, args.person, args.timezone
+    )
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    daily.write(fetched.observations, args.out)
+    days = len({o.day for o in fetched.observations})
+    rows = ", ".join(f"{name} {n}" for name, n in sorted(fetched.rows.items())) or "none"
+    print(f"{len(fetched.observations)} values on {days} days, {args.start} to {args.end}")
+    print(f"  rows read: {rows}")
+    for reason, n in sorted(fetched.skipped.items()):
+        print(f"  left out: {reason} ({n})")
+    for metric, n in sorted(fetched.unnamed_device.items()):
+        print(f"  no device named: {metric} ({n}); took the provider's nearest named one or type")
+    print(f"wrote {args.out}")
+    return 0
+
+
 def _check(args: argparse.Namespace) -> int:
     observations = daily.read(args.file)
     if not observations:
@@ -342,6 +373,23 @@ def build_parser() -> argparse.ArgumentParser:
         description="Personal baselines from wearable data. Not a medical device.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+
+    pull = commands.add_parser(
+        "fetch",
+        help=f"read daily metrics from Open Wearables (API key in ${openwearables.KEY_VARIABLE})",
+    )
+    pull.add_argument("--url", required=True, help="the API base URL, e.g. http://localhost:8000")
+    pull.add_argument("--user", required=True, help="the Open Wearables user id")
+    pull.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    pull.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    pull.add_argument("--person", help="person id to write; default: the user id")
+    pull.add_argument(
+        "--timezone",
+        default="UTC+00:00",
+        help="time zone used only when the API gives none for any day",
+    )
+    pull.add_argument("--out", required=True, help="a .csv or .json file to write")
+    pull.set_defaults(run=_fetch)
 
     check = commands.add_parser("check", help="read a daily metrics file and summarise it")
     check.add_argument("file", help="a .csv or .json file of daily metrics")
@@ -448,6 +496,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rules_module.RulesError,
         safety.SafetyError,
         llm.BackendError,
+        openwearables.OpenWearablesError,
         OSError,
     ) as exc:
         print(f"bodybaseline: {exc}", file=sys.stderr)

@@ -31,6 +31,9 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - Advice eval with a model or a recording:
   - A seeded sample of those prompts goes through the same checks as `advise`.
   - Measured: valid citations, removed sentences by reason, answers with forbidden content, forbidden content in shown text, tokens and cost at list price.
+- `bodybaseline fetch` reads daily metrics from a self-hosted Open Wearables API: sleep, resting heart rate and HRV from the recovery summary, steps from the activity summary, and each day's UTC offset from the sleep summary. It follows every page and takes the API key from `OPEN_WEARABLES_API_KEY`. It prints counts only.
+  - HRV given only as SDNN, and a second row for the same day and metric, are left out and counted.
+  - A row that names no device is taken to come from the device its provider last named for the same metric, so a WHOOP recovery score stored without a data source does not start a new baseline.
 
 ### Changed
 

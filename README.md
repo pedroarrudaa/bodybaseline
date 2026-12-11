@@ -46,6 +46,52 @@ anna,2026-02-01,sleep_duration,442,min,manual,watch-1,Europe/Berlin
 
 `bodybaseline check FILE` reads a file and prints, per person and metric, the days present, missing and implausible, and the number of devices.
 
+## Open Wearables
+
+`bodybaseline fetch` reads daily metrics from a self-hosted [Open Wearables](https://github.com/the-momentum/open-wearables) API and writes them in the daily format above. Open Wearables does the collecting; bodybaseline starts from its output.
+
+```bash
+export OPEN_WEARABLES_API_KEY=...   # from the developer portal; never passed as an argument
+bodybaseline fetch --url http://localhost:8000 --user USER_ID --from 2026-01-01 --to 2026-06-30 \
+  --out data/private/person.csv
+```
+
+- **What it reads.** Three daily summaries, following every page:
+  - `summaries/recovery`: sleep (`sleep_duration_seconds`, written in minutes), resting heart rate (`resting_heart_rate_bpm`) and HRV (`avg_hrv_rmssd_ms`).
+  - `summaries/activity`: steps.
+  - `summaries/sleep`: the UTC offset of the main sleep. It becomes the day's time zone, for example `UTC+02:00`. A day without one keeps the last zone seen; with none at all, `--timezone` is used (default `UTC+00:00`).
+- **Devices.** The device is the provider, the model and the device id. Two watches of the same model are two devices, so a swap starts a new baseline.
+  - Open Wearables returns some rows without a device. A WHOOP recovery score, for one, is stored without a data source, so its resting heart rate and HRV come back with only the provider.
+  - Such a row is taken to come from the device the same provider last named for the same metric, or, before the first named one, from the next one named. A provider that never names a model keeps its device type, such as `oura/ring`.
+  - The cost: a swap on a day whose row names no device is seen only on the next day that names one. The command prints how many values had no device named.
+- **What it leaves out.** HRV given only as SDNN is left out, because SDNN is a different measure from RMSSD. A second row for the same day and metric is also left out. The command counts both.
+- **What it prints.** Counts only, never values, so a run can be shared without sharing anyone's health data.
+- **Real data.** Real data goes to a file you choose and never into the repository. `data/` is ignored by git.
+
+Checked on 2026-12-11 against Open Wearables at commit 97ecd5a, run locally with Docker, with the two people its `make seed` creates (synthetic data); bodybaseline on an Apple M4 Pro with Python 3.12.2.
+
+```bash
+bodybaseline fetch --url http://localhost:8000 --user SEED_USER_ID --person seed-user-1 \
+  --from 2026-01-01 --to 2026-12-11 --out data/openwearables/seed-user-1.csv
+bodybaseline check data/openwearables/seed-user-1.csv
+bodybaseline baseline data/openwearables/seed-user-1.csv --metric resting_heart_rate --last 1000
+bodybaseline findings data/openwearables/seed-user-1.csv
+```
+
+| | Seed person 1 (WHOOP) | Seed person 2 (Oura, Suunto) |
+|---|---|---|
+| Rows read: recovery, activity, sleep | 180, 65, 20 | 20, 63, 20 |
+| Values written | 377 on 180 days | 20 on 20 days |
+| Values whose row named no device | 172 resting heart rate, 172 HRV, 9 sleep | 13 sleep |
+| Time for the command | 0.27 s | 0.18 s |
+
+What the run showed:
+
+- **Devices.** For person 1, resting heart rate taken with the device labels as returned changes device 20 times in 180 days, and 64 of the 180 days get a baseline. With the rule above it changes 5 times, and 119 days get one. The changes left come from the seed, which gives each sleep record a randomly chosen WHOOP model.
+- **Steps.** No activity row from the seed has steps, so the files have none.
+- **Time zones.** None of the 40 sleep rows has a UTC offset, so every day used `--timezone`.
+- **Findings.** None. The seed draws each day's values independently, so there is no lasting change to find. This run checks the connection and the data mapping; detection is measured on the synthetic people below.
+
 ## Synthetic people
 
 Everything is measured on synthetic people, because only then is the truth known. Each person has their own usual levels, a weekly rhythm, noise that carries over from one day to the next, a slow drift, and missing nights. Scenarios are injected with a known start and end:
@@ -272,7 +318,7 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules and checked advice are in place. The advice eval is in place too. Next is the Open Wearables adapter.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. Next is privacy: consent, erasure, no health values in logs, and retention.
 
 ## Development
 
