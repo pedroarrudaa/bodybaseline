@@ -20,6 +20,7 @@ from bodybaseline import (
     display,
     erase,
     evaluate,
+    live_eval,
     llm,
     openwearables,
     report,
@@ -304,6 +305,32 @@ def _advice_eval(args: argparse.Namespace) -> int:
         "answers": given.as_dict() if given is not None else None,
     }
     _write(args, text, document)
+    return 0
+
+
+def _live_eval(args: argparse.Namespace) -> int:
+    if args.fetch_days < 1 or args.max_delay < 1:
+        raise daily.DataError("--fetch-days and --max-delay must be 1 or more")
+    if not (0 <= args.late <= 1 and 0 <= args.revised <= 1):
+        raise daily.DataError("--late and --revised are shares from 0 to 1")
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, _, described = _cohort(Path(args.directory))
+    late = live_eval.Arrivals(late=args.late, max_delay=args.max_delay, revised=args.revised)
+    runs = live_eval.measure(observations, rules, safety_rules, late, args.fetch_days, args.seed)
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}",
+        "updates": f"one a day per person, each fetching the last {args.fetch_days} days",
+        "seed": args.seed,
+        "machine": evaluate.machine(),
+    }
+    text = live_eval.markdown(runs, context)
+    print(text)
+    _write(args, text, {"context": context, "runs": [r.as_dict() for r in runs]})
     return 0
 
 
@@ -804,6 +831,29 @@ def build_parser() -> argparse.ArgumentParser:
     tally.add_argument("--json", help="also write the results to this JSON file")
     _model_options(tally)
     tally.set_defaults(run=_advice_eval)
+
+    flow = commands.add_parser(
+        "live-eval",
+        help="measure updates on synthetic people whose data arrives day by day, late and revised",
+    )
+    flow.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    flow.add_argument("--fetch-days", type=int, default=7, help="days each update fetches (7)")
+    flow.add_argument(
+        "--late", type=float, default=0.2, help="share of values that come late (0.2)"
+    )
+    flow.add_argument("--max-delay", type=int, default=4, help="most days a value is late (4)")
+    flow.add_argument(
+        "--revised",
+        type=float,
+        default=0.05,
+        help="share of values that first come provisional and are revised (0.05)",
+    )
+    flow.add_argument("--seed", type=int, default=1, help="seed for when values arrive (1)")
+    flow.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    flow.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    flow.add_argument("--out", help="also write the report to this Markdown file")
+    flow.add_argument("--json", help="also write the results to this JSON file")
+    flow.set_defaults(run=_live_eval)
 
     span = commands.add_parser(
         "retention-eval",

@@ -115,9 +115,10 @@ class Changes:
         }
 
 
-def _state(
+def state(
     observations: Sequence[Observation], person_id: str, rules: Rules, safety_rules: SafetyRules
 ) -> State | None:
+    """The person computed from these observations, or None when there are none."""
     if not observations:
         return None
     analysis = analyse_person(person_id, daily.group(observations)[person_id], rules)
@@ -151,6 +152,23 @@ def compare(
     safety_rules: SafetyRules,
 ) -> tuple[list[Observation], Changes]:
     """The data with the person's period replaced by `new`, and what that changes."""
+    merged, changes, _ = step(current, new, person_id, start, end, rules, safety_rules)
+    return merged, changes
+
+
+def step(
+    current: Sequence[Observation],
+    new: Sequence[Observation],
+    person_id: str,
+    start: date,
+    end: date,
+    rules: Rules,
+    safety_rules: SafetyRules,
+    before: State | None = None,
+) -> tuple[list[Observation], Changes, State | None]:
+    """`compare`, also giving the person's state after the change. `before`, when given, is the
+    state `current` gives, so that it is not computed again: an update can pass on the state the
+    previous one left."""
     if start > end:
         raise DataError("--from is after --to")
     others = sum(1 for o in new if o.person_id != person_id)
@@ -173,10 +191,10 @@ def compare(
     changes.same = len(both) - changes.changed
 
     merged = [o for o in current if not inside(o)] + list(new)
-    before = _state(
-        [o for o in current if o.person_id == person_id], person_id, rules, safety_rules
-    )
-    after = _state([o for o in merged if o.person_id == person_id], person_id, rules, safety_rules)
+    if before is None:
+        mine = [o for o in current if o.person_id == person_id]
+        before = state(mine, person_id, rules, safety_rules)
+    after = state([o for o in merged if o.person_id == person_id], person_id, rules, safety_rules)
     changes.days = _days(before, after)
     found_before = {f.id: f for f in before.analysis.findings} if before else {}
     found_after = {f.id: f for f in after.analysis.findings} if after else {}
@@ -191,7 +209,7 @@ def compare(
     changes.gone_flags = sorted(flags_before - flags_after)
     changes.before = before.shown if before else None
     changes.after = after.shown if after else None
-    return merged, changes
+    return merged, changes, after
 
 
 def _day(text: str) -> date | None:
