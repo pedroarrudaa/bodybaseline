@@ -31,7 +31,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - Code checks every citation, removes unsupported sentences, and blocks diagnosis, medication and dosage. If the checks fail, a safe fallback message is shown.
 - [x] **Advice eval.** Citation validity, safety-rule violations (the target is zero), correct escalation on red flags, and cost per person per month. Recorded answers, so it replays offline.
 - [x] **Open Wearables adapter.** Read daily metrics from a self-hosted Open Wearables API.
-  - [ ] Problems found on their side go upstream as issues or pull requests.
+  - [ ] Problems found on their side go upstream as issues or pull requests. Reported so far: [#2186](https://github.com/the-momentum/open-wearables/issues/2186), a Compose setting that moves the port svix-server uses inside the network.
 - [ ] **For product teams.** The first users are teams that build a product on wearable data: they need to see it work and to know how it fits their system.
   - [x] How to call it from code, and every field of what it returns, with an example that a test runs.
   - [ ] A report that shows what the engine decided for a person and why, with the numbers behind it.
