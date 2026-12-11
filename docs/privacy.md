@@ -144,7 +144,13 @@ The receipt says complete, and the command exits with 0, only when every file wa
 
 Because a report shows every day of the person's history, a report kept on disk is deleted by the next `prune` that cuts into that history. Make reports when they are needed rather than keeping them.
 
-How many days to keep is not yet measured here. The baseline of a day uses the 28 days before it, and a finding in the last 14 days needs the days before it to be scored. With fewer days kept, a person can look like a new user with too little history, so the advice may find less. Measuring this on synthetic people is the next step.
+How many days to keep was measured with `bodybaseline retention-eval`, on 200 synthetic people over 180 days (see the README):
+
+- With 90 days kept, no person was shown anything different on any day.
+- With 60 days, one person-day of 24,000 changed: a sleep-debt finding of 23 days started two days earlier, so its summary moved by a few minutes.
+- Under 45 days, escalations change, because one red flag compares a day with the person's usual level, which needs history.
+
+These are synthetic people. A real finding that lasts longer than theirs needs more days to be described exactly. With fewer days than the advice needs, a person looks like a new user with too little history, and the advice finds less.
 
 What it cannot reach is the same as for `erase`: backups, copies elsewhere, the product's own stores and logs, and what was already sent to a model provider.
 

@@ -452,13 +452,39 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
   The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.14 s. `--today` is there because the demo data ends on 2026-02-25; without it, `prune` counts back from today. The report went because it showed every day from 2026-01-05.
 
   As with `erase`, it says complete only when it can prove it: a model recording has no dates, so its rows could be older, and the answer is no, with exit code 1. The receipt gives counts and SHA-256 hashes, never a value, and not the day anyone's data or findings began. [docs/privacy.md](docs/privacy.md#keeping-only-the-last-days) has the details.
+- **How many days to keep.** `bodybaseline retention-eval` makes the advice for every person and day twice: from all the data up to that day, and from only the last N days of it, as if the rest had been pruned. It counts the days on which the person would be shown something else: another path, or another prompt for the model. No model is asked.
+
+  ```bash
+  bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/test
+  bodybaseline retention-eval data/synthetic/test --keep-days 30,45,50,55,60,90,120
+  ```
+
+  Results from 2026-12-11, on an Apple M4 Pro with Python 3.12.2, rules version 2 and safety rules version 1 (placeholders), in 405 s. A day counts only when its history is longer than the days kept.
+
+  | days kept | person-days compared | different advice | people with a difference | escalations changed |
+  |---:|---:|---:|---:|---:|
+  | 30 | 30,000 | 4,077 (13.6%) | 186 of 200 | 54 |
+  | 45 | 27,000 | 614 (2.3%) | 96 of 200 | 0 |
+  | 50 | 26,000 | 189 (0.7%) | 53 of 200 | 0 |
+  | 55 | 25,000 | 27 (0.1%) | 11 of 200 | 0 |
+  | 60 | 24,000 | 1 (0.004%) | 1 of 200 | 0 |
+  | 90 | 18,000 | 0 | 0 of 200 | 0 |
+  | 120 | 12,000 | 0 | 0 of 200 | 0 |
+
+  - **90 days** is the shortest limit measured that changed nothing on this cohort. On the 20-person red-flag cohort, nothing changed from 50 days on.
+  - **60 days** changed one person-day: a sleep-debt finding that had lasted 23 days started two days earlier with less history, so its averages moved by a few minutes. The path stayed the same.
+  - **Under 45 days** escalations change: 31 person-days lost the escalation message and 23 gained one. One red flag compares a day with the person's usual level, which needs history. From 45 days on, no escalation changed in either cohort.
+  - **Why around two months.** A day's baseline uses the 28 days before it, the advice looks at findings from the last 14 days, sleep is averaged over 7 days, and a finding that lasts weeks needs its whole length scored.
+  - **Limits.** These are synthetic people, so how long their findings last comes from the generator. A real finding that lasts longer needs more days to be described exactly. Days of one person are not independent, so no interval is given.
+
+  Full reports: [the test cohort](docs/results/retention-2026-12-11.md) and [the red-flag cohort](docs/results/retention-redflags-2026-12-11.md), which took 45 s.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is nearly done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days. Measuring how many days of history the advice needs comes next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates come next.
 
 ## Development
 

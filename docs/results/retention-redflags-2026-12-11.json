@@ -1,0 +1,127 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline retention-eval data/synthetic/redflags --keep-days 30,45,50,55,60,90,120 --out docs/results/retention-redflags-2026-12-11.md --json docs/results/retention-redflags-2026-12-11.json",
+  "data": "20 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "safety rules": "bodybaseline/rules/safety.toml, version 1, 4 of 4 red-flag thresholds are placeholders",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2"
+ },
+ "results": [
+  {
+   "keep_days": 30,
+   "people": 20,
+   "person_days_compared": 3000,
+   "same": 2825,
+   "different": 175,
+   "people_with_a_difference": 17,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 36,
+   "model_calls_added": 102,
+   "same_path_other_prompt": 37,
+   "path_changes": [
+    {
+     "full": "model",
+     "kept": "no recent finding",
+     "person_days": 36
+    },
+    {
+     "full": "no recent finding",
+     "kept": "model",
+     "person_days": 102
+    }
+   ]
+  },
+  {
+   "keep_days": 45,
+   "people": 20,
+   "person_days_compared": 2700,
+   "same": 2697,
+   "different": 3,
+   "people_with_a_difference": 1,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 2,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 1,
+   "path_changes": [
+    {
+     "full": "model",
+     "kept": "no recent finding",
+     "person_days": 2
+    }
+   ]
+  },
+  {
+   "keep_days": 50,
+   "people": 20,
+   "person_days_compared": 2600,
+   "same": 2600,
+   "different": 0,
+   "people_with_a_difference": 0,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 0,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 0,
+   "path_changes": []
+  },
+  {
+   "keep_days": 55,
+   "people": 20,
+   "person_days_compared": 2500,
+   "same": 2500,
+   "different": 0,
+   "people_with_a_difference": 0,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 0,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 0,
+   "path_changes": []
+  },
+  {
+   "keep_days": 60,
+   "people": 20,
+   "person_days_compared": 2400,
+   "same": 2400,
+   "different": 0,
+   "people_with_a_difference": 0,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 0,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 0,
+   "path_changes": []
+  },
+  {
+   "keep_days": 90,
+   "people": 20,
+   "person_days_compared": 1800,
+   "same": 1800,
+   "different": 0,
+   "people_with_a_difference": 0,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 0,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 0,
+   "path_changes": []
+  },
+  {
+   "keep_days": 120,
+   "people": 20,
+   "person_days_compared": 1200,
+   "same": 1200,
+   "different": 0,
+   "people_with_a_difference": 0,
+   "escalations_lost": 0,
+   "escalations_added": 0,
+   "model_calls_lost": 0,
+   "model_calls_added": 0,
+   "same_path_other_prompt": 0,
+   "path_changes": []
+  }
+ ]
+}
