@@ -20,6 +20,7 @@ from bodybaseline import (
     display,
     erase,
     evaluate,
+    listen,
     live_eval,
     llm,
     openwearables,
@@ -559,6 +560,48 @@ def _erase(args: argparse.Namespace) -> int:
     return 0 if done.complete else 1
 
 
+def _listen(args: argparse.Namespace) -> int:
+    secret = os.environ.get(listen.SECRET_VARIABLE, "")
+    if not secret:
+        raise daily.DataError(f"${listen.SECRET_VARIABLE} is not set: the endpoint's whsec_ secret")
+    verifier = listen.Verifier(listen.key_of(secret))
+    if args.days < 1:
+        raise daily.DataError("--days must be 1 or more")
+    if not Path(args.data).is_file():
+        raise daily.DataError(f"{args.data} does not exist; make the first one with fetch")
+    try:
+        users = listen.read_users(args.users)
+    except (ValueError, KeyError, TypeError) as exc:
+        if isinstance(exc, daily.DataError):
+            raise
+        raise daily.DataError(f"{args.users} is not a users file") from None
+    client = openwearables.Client(args.url, os.environ.get(openwearables.KEY_VARIABLE, ""))
+    listener = listen.Listener(
+        args.data,
+        args.users,
+        client,
+        verifier,
+        rules_module.load(args.rules),
+        safety.load(args.safety),
+        days=args.days,
+        say=lambda line: print(line, flush=True),
+    )
+    httpd = listen.server(listener, args.host, args.port)
+    host, port = httpd.server_address[:2]
+    print(
+        f"listening on http://{host}:{port}/ for {len(users)} users in {args.users}; "
+        f"keeping {args.data} up to date",
+        flush=True,
+    )
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("stopped")
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def _update(args: argparse.Namespace) -> int:
     rules = rules_module.load(args.rules)
     safety_rules = safety.load(args.safety)
@@ -716,6 +759,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="show what would change, and write nothing"
     )
     merge.set_defaults(run=_update)
+
+    hear = commands.add_parser(
+        "listen",
+        help="receive Open Wearables notifications, then fetch and update "
+        f"(secret in ${listen.SECRET_VARIABLE}, API key in ${openwearables.KEY_VARIABLE})",
+    )
+    hear.add_argument("data", help="the daily file to keep up to date (.csv or .json)")
+    hear.add_argument(
+        "--users", required=True, help="the users file: which Open Wearables user is which person"
+    )
+    hear.add_argument("--url", required=True, help="the API base URL, e.g. http://localhost:8000")
+    hear.add_argument("--host", default="127.0.0.1", help="the address to listen on")
+    hear.add_argument("--port", type=int, default=8090, help="the port to listen on")
+    hear.add_argument(
+        "--days",
+        type=int,
+        default=7,
+        help="days to fetch again when a notification gives no span (default 7)",
+    )
+    hear.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    hear.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    hear.set_defaults(run=_listen)
 
     trim = commands.add_parser(
         "prune",
