@@ -1,4 +1,9 @@
-"""A one-person HTML report: the findings first, then each metric against the usual range.
+"""A one-person HTML report of what bodybaseline decided on one day, and why.
+
+It is written for the team that builds a product on bodybaseline, not for the person wearing the
+device. From the top: the decision and the path that led to it, what the person would be shown,
+the findings and the numbers behind them, the data the engine had, and the JSON a product
+receives. Everything on the page is what was known on the report's day; later data is left out.
 
 The page is a single self-contained file (no network, no scripts from elsewhere), so it can be
 opened offline or attached. Every value in a chart is also in its table view.
@@ -10,80 +15,120 @@ import html
 import json
 import math
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 
 from bodybaseline import display
-from bodybaseline.advice import ADVICE, ESCALATION, NO_FINDINGS, Advice
+from bodybaseline.advice import ADVICE, ESCALATION, FALLBACK, NO_FINDINGS, Advice, ongoing
 from bodybaseline.baseline import DayStatus, ScoredDay
 from bodybaseline.daily import DEFINITIONS, Metric, Series
-from bodybaseline.findings import Analysis, Finding
+from bodybaseline.findings import Analysis, Finding, find
 from bodybaseline.rules import Rules
-from bodybaseline.safety import RedFlag
+from bodybaseline.safety import RedFlag, SafetyRules
 from bodybaseline.synth import Truth
 
-WIDTH, HEIGHT = 880, 230
-LEFT, RIGHT, TOP, BOTTOM = 64, 16, 22, 30
+WIDTH, HEIGHT = 880, 210
+LEFT, RIGHT, TOP, BOTTOM = 56, 16, 22, 30
 BAND_WIDTH = 2.0  # the shaded usual range is this many spreads either side of the usual level
 ORDER = (Metric.RESTING_HEART_RATE, Metric.HRV_RMSSD, Metric.SLEEP_DURATION, Metric.STEPS)
+WINDOW_DAYS = 56  # days shown in the charts, ending on the report's day
 
 STYLE = """
 .viz-root {
   color-scheme: light;
-  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
-  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --page: #f9f9f9; --surface-1: #ffffff; --surface-2: #f3f3f3; --text-primary: #191919;
+  --text-secondary: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --series-1: #257de0; --band: rgba(37,125,224,0.10); --warning: #fbb315;
-  --warning-wash: rgba(251,179,21,0.16); --truth: #c2c2c2;
+  --warning-wash: rgba(251,179,21,0.18); --critical: #dc3c3d; --truth: #c2c2c2;
+  --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04);
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .viz-root {
     color-scheme: dark;
-    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
-    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-    --series-1: #338ced; --band: rgba(51,140,237,0.14); --warning-wash: rgba(251,179,21,0.14);
-    --truth: #474747;
+    --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222; --text-primary: #efefef;
+    --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10); --series-1: #338ced; --band: rgba(51,140,237,0.14);
+    --warning-wash: rgba(251,179,21,0.16); --truth: #474747; --shadow: none;
   }
 }
 :root[data-theme="dark"] .viz-root {
   color-scheme: dark;
-  --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
-  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-  --series-1: #338ced; --band: rgba(51,140,237,0.14); --warning-wash: rgba(251,179,21,0.14);
-  --truth: #474747;
+  --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222; --text-primary: #efefef;
+  --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
+  --border: rgba(255,255,255,0.10); --series-1: #338ced; --band: rgba(51,140,237,0.14);
+  --warning-wash: rgba(251,179,21,0.16); --truth: #474747; --shadow: none;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 .viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 32px 16px; }
-main { max-width: 960px; margin: 0 auto; }
-h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
-h2 { font-size: 17px; font-weight: 600; margin: 32px 0 12px; }
-h3 { font-size: 15px; font-weight: 600; margin: 0; }
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 40px 20px 56px; }
+main { max-width: 1000px; margin: 0 auto; }
+h1 { font-size: 30px; line-height: 1.2; font-weight: 650; margin: 4px 0 8px;
+  letter-spacing: -0.01em; }
+h2 { font-size: 19px; font-weight: 650; margin: 0 0 4px; }
+h3 { font-size: 16px; font-weight: 600; margin: 0; }
 p { margin: 0 0 8px; }
-.meta, .note, figcaption, .muted { color: var(--text-secondary); }
-.meta { margin-bottom: 16px; }
-.notice { border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1);
-  padding: 12px 16px; }
-.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
-  padding: 16px; margin-bottom: 12px; }
-.finding-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
-  margin-bottom: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 600;
-  font-size: 13px; padding: 1px 8px; border-radius: 999px; background: var(--warning);
-  color: #0b0b0b; }
-.chip.critical { background: #dc3c3d; color: #ffffff; }
-.card.flag { border-color: #dc3c3d; }
-.cite { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px;
-  margin-left: 4px; border-radius: 999px; border: 1px solid var(--border);
+code, pre { font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary); }
+.muted, figcaption { color: var(--text-secondary); }
+.meta { color: var(--text-secondary); margin: 0 0 16px; }
+.notice { font-size: 13px; color: var(--text-secondary); border-left: 3px solid var(--axis);
+  padding: 2px 0 2px 12px; margin: 0 0 32px; }
+section { margin-top: 40px; }
+.lead { color: var(--text-secondary); margin: 0 0 16px; max-width: 760px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+  padding: 20px; margin-bottom: 12px; box-shadow: var(--shadow); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+  padding: 2px 10px; border-radius: 999px; background: var(--surface-2);
+  color: var(--text-primary); white-space: nowrap; }
+.chip.critical { background: var(--critical); color: #ffffff; }
+.chip.warning { background: var(--warning); color: #0b0b0b; }
+.chip.finding { background: var(--warning-wash); }
+.decision { padding: 24px; }
+.decision.critical { border: 2px solid var(--critical); }
+.decision.warning { border: 2px solid var(--warning); }
+.verdict { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.verdict h2 { font-size: 22px; margin: 0; }
+.steps { list-style: none; padding: 0; margin: 20px 0 0; display: grid;
+  grid-template-columns: repeat(4, 1fr); gap: 12px; counter-reset: step; }
+.step { position: relative; border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; background: var(--surface-1); }
+.step + .step::before { content: "\\2192"; position: absolute; left: -12px; top: 14px;
+  width: 12px; text-align: center; color: var(--text-secondary); font-size: 13px; }
+.step .label { display: block; font-size: 12px; color: var(--text-secondary);
+  margin-bottom: 4px; }
+.step .label::before { counter-increment: step; content: counter(step) ". "; }
+.step .result { display: block; font-weight: 600; }
+.step .detail { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.step.decided { border: 2px solid var(--text-primary); padding: 11px 13px; }
+.step.decided.critical { border-color: var(--critical); }
+.step.decided.warning { border-color: var(--warning); }
+.step.skipped { background: var(--surface-2); }
+.step.skipped .result { font-weight: 500; color: var(--text-secondary); }
+.message { font-size: 16px; line-height: 1.6; }
+.message p { margin: 0 0 12px; max-width: 760px; }
+.message ul { margin: 0 0 12px; padding-left: 20px; }
+.cite { display: inline-block; font-size: 12px; font-weight: 600; line-height: 18px;
+  padding: 0 7px; margin-left: 6px; border-radius: 999px; background: var(--warning-wash);
   color: var(--text-primary); text-decoration: none; vertical-align: 1px; }
-.cite:hover, .cite:focus { border-color: var(--text-secondary); }
-.advice ul, .removed ul { margin: 4px 0 8px; padding-left: 20px; }
+.cite:hover, .cite:focus { outline: 1px solid var(--text-secondary); }
+.removed ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
+.finding-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  margin-bottom: 6px; }
+.finding .facts { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.finding:target { outline: 2px solid var(--series-1); outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px;
   font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); }
 th { color: var(--text-secondary); font-weight: 500; }
-details { margin-top: 8px; }
+td.num, th.num { text-align: right; }
+details { margin-top: 10px; }
 summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+pre { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; margin: 10px 0 0;
+  max-height: 480px; overflow: auto; }
 figure { margin: 0; }
+.metric-head { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart svg text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -96,6 +141,7 @@ figure { margin: 0; }
 .usual { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .span { fill: var(--warning-wash); }
 .span-label { fill: var(--text-primary); font-weight: 600; }
+.evidence { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
 .event { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .event-label, .truth-label { fill: var(--text-secondary); }
 .truth { fill: var(--truth); }
@@ -111,9 +157,14 @@ figure { margin: 0; }
 .tooltip .key { display: inline-block; width: 12px; height: 2px; background: var(--series-1);
   vertical-align: middle; margin-right: 6px; }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px;
-  color: var(--text-secondary); margin: 4px 0 8px; }
+  color: var(--text-secondary); margin: 0 0 12px; }
 .legend svg { vertical-align: middle; margin-right: 4px; }
-footer { margin-top: 32px; font-size: 13px; color: var(--text-secondary); }
+footer { margin-top: 40px; font-size: 13px; color: var(--text-secondary); max-width: 760px; }
+@media (max-width: 720px) {
+  .steps { grid-template-columns: 1fr; }
+  .step + .step::before { content: "\\2193"; left: 0; right: 0; top: -14px; width: auto; }
+  h1 { font-size: 24px; }
+}
 """
 
 SCRIPT = """
@@ -181,6 +232,19 @@ def _e(text: object) -> str:
     return html.escape(str(text), quote=True)
 
 
+def _day(day: date, year: bool = True) -> str:
+    """`21 Feb 2026`, the same in every locale."""
+    return f"{day.day} {day:%b}" + (f" {day.year}" if year else "")
+
+
+def _period(start: date, end: date) -> str:
+    if start == end:
+        return _day(start)
+    if (start.year, start.month) == (end.year, end.month):
+        return f"{start.day}–{_day(end)}"
+    return f"{_day(start, start.year != end.year)} – {_day(end)}"
+
+
 def _nice_step(span: float, count: int) -> float:
     """The round step (1, 2, 2.5 or 5 times a power of ten) closest to span / count."""
     raw = span / max(count, 1) if span > 0 else 1.0
@@ -201,6 +265,25 @@ def _tick_label(metric: Metric, value: float, top: float) -> str:
     if metric is Metric.STEPS:
         return f"{value / 1000:g}K" if top >= 10_000 and value else f"{value:,.0f}"
     return f"{value:g}"
+
+
+def _day_ticks(first: date, last: date) -> list[tuple[date, str]]:
+    """Mondays for a short period, first days of the month for a long one."""
+    span = (last - first).days
+    if span > 120:
+        ticks, month = [], date(first.year, first.month, 1)
+        while month <= last:
+            if month >= first:
+                ticks.append((month, f"{month:%b}"))
+            month = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+        return ticks
+    step = 7 if span <= 63 else 14
+    monday = first + timedelta(days=(7 - first.weekday()) % 7)
+    return [(d, _day(d, year=False)) for d in _dates(monday, last, step)]
+
+
+def _dates(start: date, end: date, step: int) -> list[date]:
+    return [start + timedelta(days=i) for i in range(0, (end - start).days + 1, step)]
 
 
 class _Frame:
@@ -255,7 +338,7 @@ def _chart(
 ) -> str:
     plotted = [d for d in days if d.status is not DayStatus.IMPLAUSIBLE]
     if not plotted:
-        return f"<p class='note'>No plausible {metric.label} values.</p>"
+        return f"<p class='muted'>No plausible {metric.label} values in this period.</p>"
     extents = [d.value for d in plotted]
     for d in plotted:
         band = d.band(BAND_WIDTH)
@@ -274,8 +357,8 @@ def _chart(
 
     # Finding spans sit behind everything, with their number at the top.
     for number, finding in findings:
-        x0 = frame.x(finding.start) - frame.day_width / 2
-        x1 = frame.x(finding.end) + frame.day_width / 2
+        x0 = frame.x(max(finding.start, first)) - frame.day_width / 2
+        x1 = frame.x(min(finding.end, last)) + frame.day_width / 2
         parts.append(
             f"<rect class='span' x='{x0:.1f}' y='{TOP}' width='{x1 - x0:.1f}' "
             f"height='{frame.height}'><title>{_e(number)}: {_e(finding.summary)}</title></rect>"
@@ -292,15 +375,11 @@ def _chart(
     parts.append(
         f"<line class='baseline' x1='{LEFT}' x2='{WIDTH - RIGHT}' y1='{bottom}' y2='{bottom}'/>"
     )
-    month = date(first.year, first.month, 1)
-    while month <= last:
-        if month >= first:
-            x = frame.x(month)
-            parts.append(
-                f"<text class='tick' x='{x}' y='{bottom + 18}' text-anchor='middle'>"
-                f"{month.strftime('%b')}</text>"
-            )
-        month = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    for day, label in _day_ticks(first, last):
+        parts.append(
+            f"<text class='tick' x='{frame.x(day)}' y='{bottom + 18}' text-anchor='middle'>"
+            f"{_e(label)}</text>"
+        )
 
     # The usual range and the usual level, for every stretch of scored days.
     for run in _runs_of(plotted):
@@ -312,11 +391,11 @@ def _chart(
         usual = " ".join(f"{frame.x(d.day)},{frame.y(d.usual or 0.0)}" for d in run)
         parts.append(f"<polyline class='usual' points='{usual}'/>")
 
-    # Device and time-zone changes, as labelled reference lines.
+    # Device and time-zone changes inside the period, as labelled reference lines.
     previous = None
     for day in sorted(series):
         obs = series[day]
-        if previous is not None:
+        if previous is not None and first <= day <= last:
             label = None
             if obs.device != previous.device:
                 label = f"new device: {obs.device}"
@@ -342,20 +421,32 @@ def _chart(
             parts.append(
                 f"<circle class='excluded' cx='{frame.x(d.day)}' cy='{frame.y(d.value)}' r='4'/>"
             )
+    # The data points behind each finding, on top of the line.
+    behind = {e.day for _, f in findings for e in f.evidence if e.metric is metric}
+    for d in plotted:
+        if d.day in behind:
+            parts.append(
+                f"<circle class='evidence' cx='{frame.x(d.day)}' cy='{frame.y(d.value)}' r='4'/>"
+            )
 
     height = HEIGHT
     if truth is not None:
-        for scenario in truth.scenarios:
+        shown = [s for s in truth.scenarios if s.start <= last and s.end >= first]
+        for scenario in shown:
             x0 = frame.x(max(scenario.start, first)) - frame.day_width / 2
             x1 = frame.x(min(scenario.end, last)) + frame.day_width / 2
             y = HEIGHT + 2
             name = scenario.kind.replace("_", " ")
+            # Near the right edge the label ends at the bar instead of starting at it.
+            right = x0 > WIDTH - RIGHT - 160
+            text_x, anchor = (x1, "end") if right else (x0, "start")
             parts.append(
                 f"<rect class='truth' x='{x0:.1f}' y='{y}' width='{x1 - x0:.1f}' height='6' "
-                f"rx='3'/><text class='truth-label' x='{x0:.1f}' y='{y + 20}'>"
-                f"truth: {_e(name)}</text>"
+                f"rx='3'/><text class='truth-label' x='{text_x:.1f}' y='{y + 20}' "
+                f"text-anchor='{anchor}'>truth: {_e(name)}</text>"
             )
-        height = HEIGHT + 28
+        if shown:
+            height = HEIGHT + 28
 
     points = [
         {
@@ -387,16 +478,16 @@ def _chart(
 
 def _table(metric: Metric, days: list[ScoredDay]) -> str:
     rows = "".join(
-        f"<tr><td>{d.day}</td><td>{_e(display.value(metric, d.value))}</td>"
-        f"<td>{_e(display.value(metric, d.usual)) if d.usual is not None else '-'}</td>"
-        f"<td>{f'{d.z:+.1f}' if d.z is not None else '-'}</td>"
+        f"<tr><td>{d.day}</td><td class='num'>{_e(display.value(metric, d.value))}</td>"
+        f"<td class='num'>{_e(display.value(metric, d.usual)) if d.usual is not None else '-'}"
+        f"</td><td class='num'>{f'{d.z:+.1f}' if d.z is not None else '-'}</td>"
         f"<td>{_e(STATUS_TEXT[d.status])}</td></tr>"
         for d in days
     )
     return (
-        "<details><summary>Table view</summary><table><thead><tr><th>day</th><th>value</th>"
-        "<th>usual</th><th>spreads</th><th>status</th></tr></thead>"
-        f"<tbody>{rows}</tbody></table></details>"
+        "<details><summary>Table view</summary><table><thead><tr><th>day</th>"
+        "<th class='num'>value</th><th class='num'>usual</th><th class='num'>spreads</th>"
+        f"<th>status</th></tr></thead><tbody>{rows}</tbody></table></details>"
     )
 
 
@@ -411,6 +502,8 @@ def _legend(has_truth: bool) -> str:
         "usual level</span>",
         "<span><svg width='18' height='10'><rect width='18' height='10' "
         "fill='var(--warning-wash)'/></svg>&#9650; finding</span>",
+        "<span><svg width='12' height='12'><circle cx='6' cy='6' r='4' fill='var(--series-1)' "
+        "stroke='var(--surface-1)' stroke-width='2'/></svg>data point behind a finding</span>",
         "<span><svg width='12' height='12'><circle cx='6' cy='6' r='4' fill='var(--surface-1)' "
         "stroke='var(--text-secondary)' stroke-width='1.5'/></svg>left out after a "
         "time-zone change</span>",
@@ -426,25 +519,15 @@ def _legend(has_truth: bool) -> str:
 def _evidence(finding: Finding) -> str:
     rows = "".join(
         f"<tr><td>{e.day}</td><td>{_e(e.metric.label)}</td>"
-        f"<td>{_e(display.value(e.metric, e.value))}</td>"
-        f"<td>{_e(display.value(e.metric, e.usual))}</td><td>{e.z:+.1f}</td></tr>"
+        f"<td class='num'>{_e(display.value(e.metric, e.value))}</td>"
+        f"<td class='num'>{_e(display.value(e.metric, e.usual))}</td>"
+        f"<td class='num'>{e.z:+.1f}</td></tr>"
         for e in finding.evidence
     )
     return (
-        f"<details><summary>The {len(finding.evidence)} data points behind it</summary><table>"
-        "<thead><tr><th>day</th><th>metric</th><th>value</th><th>usual</th><th>spreads</th>"
-        f"</tr></thead><tbody>{rows}</tbody></table></details>"
-    )
-
-
-def _flag_card(flag: RedFlag) -> str:
-    placeholder = " &middot; placeholder threshold" if flag.rule.placeholder else ""
-    return (
-        "<div class='card flag'><div class='finding-head'><span class='chip critical'>"
-        f"&#9888; Red flag</span><h3>{_e(flag.rule.describe().capitalize())}</h3>"
-        f"<span class='muted'>{flag.start} to {flag.end} &middot; confirmed "
-        f"{flag.confirmed_on} &middot; <code>{_e(flag.rule.id)}</code>{placeholder}</span></div>"
-        "<p>Advice is replaced by the fixed message from the safety rules.</p></div>"
+        "<table><thead><tr><th>day</th><th>metric</th><th class='num'>value</th>"
+        "<th class='num'>usual</th><th class='num'>spreads</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
     )
 
 
@@ -455,44 +538,174 @@ def _cite(finding_id: str, numbers: dict[str, str]) -> str:
     return f"<a class='cite' href='#{number}' title='{_e(finding_id)}'>{number}</a>"
 
 
-def _advice_card(advice: Advice, numbers: dict[str, str]) -> str:
-    """What the person is shown, then how it was made and what the checks removed."""
+def _title(finding: Finding) -> str:
+    return finding.label.replace("_", " ").capitalize()
+
+
+def _finding_chips(findings: Sequence[Finding], numbers: dict[str, str]) -> str:
+    return " ".join(
+        f"<a class='cite' href='#{numbers[f.id]}' title='{_e(f.id)}'>{numbers[f.id]}</a> "
+        f"{_e(_title(f).lower())}"
+        for f in findings
+        if f.id in numbers
+    )
+
+
+def _failed(advice: Advice) -> bool:
+    return advice.note.startswith("model call failed")
+
+
+def _verdict(advice: Advice, lookback: int) -> tuple[str, str, str]:
+    """(tone, chip, headline) for the decision."""
+    count = len(advice.findings)
     if advice.kind == ESCALATION:
-        head = "<span class='chip critical'>&#9888; Talk to a doctor</span>"
-        body = f"<p>{_e(advice.text)}</p>"
-        how = "A red flag is present, so this fixed message replaces advice. No model was asked."
-    elif advice.kind == NO_FINDINGS:
-        head, body = "", f"<p>{_e(advice.text)}</p>"
-        how = "Fixed message from the safety rules. No model was asked."
-    elif advice.kind == ADVICE:
-        head = ""
+        return (
+            "critical",
+            "<span class='chip critical'>&#9888; Escalate</span>",
+            ("A red flag is present: the person is told to talk to a doctor"),
+        )
+    if advice.kind == NO_FINDINGS:
+        return (
+            "",
+            "<span class='chip'>No change</span>",
+            (f"No lasting change in the last {lookback} days: a fixed message, no advice"),
+        )
+    if advice.kind == ADVICE:
+        found = f"{count} finding" + ("s" if count != 1 else "")
+        return (
+            "",
+            "<span class='chip'>Advice</span>",
+            (f"Advice written from {found}, and every sentence checked"),
+        )
+    if not advice.model:
+        reason = "no model was configured"
+    elif _failed(advice):
+        reason = "the model call failed"
+    else:
+        reason = "the checks rejected the model's answer"
+    return (
+        "warning",
+        "<span class='chip warning'>&#9888; Fallback</span>",
+        (f"The fixed fallback message, because {reason}"),
+    )
+
+
+def _steps(advice: Advice, lookback: int, numbers: dict[str, str]) -> str:
+    """The four steps of the decision; the one that decided is marked, later ones are skipped."""
+    kind, flags = advice.kind, advice.red_flags
+    if flags:
+        flag_result = f"{len(flags)} present"
+        flag_detail = "; ".join(_e(f.rule.describe()) for f in flags)
+    else:
+        flag_result, flag_detail = "None", "Checked first, before anything else"
+    found = (
+        (f"{len(advice.findings)}", _finding_chips(advice.findings, numbers))
+        if advice.findings
+        else ("None", "Nothing for the model to write about")
+    )
+    if kind in (ESCALATION, NO_FINDINGS):
+        model = ("Not asked", "")
+    elif not advice.model:
+        model = ("Not configured", "Run with --replay or --backend to ask one")
+    elif _failed(advice):
+        model = ("Call failed", _e(advice.note.removeprefix("model call failed: ")))
+    else:
+        model = (
+            _e(advice.model),
+            f"{advice.input_tokens:,} input and {advice.output_tokens:,} output tokens, "
+            f"{advice.seconds:.1f} s",
+        )
+    if kind == ADVICE:
+        total = len(advice.sentences) + len(advice.dropped)
+        checks = (
+            f"{len(advice.sentences)} of {total} sentences kept",
+            "Each cites a finding, uses only its numbers, and has no forbidden content",
+        )
+    elif kind == FALLBACK and advice.model and not _failed(advice):
+        checks = ("Answer rejected", _e(advice.note))
+    else:
+        checks = ("Not reached", "")
+
+    if kind == ESCALATION:
+        decided = 0
+    elif kind == NO_FINDINGS:
+        decided = 1
+    elif kind == FALLBACK and (not advice.model or _failed(advice)):
+        decided = 2
+    else:
+        decided = 3
+    tone = {ESCALATION: " critical", FALLBACK: " warning"}.get(kind, "")
+    rows = [
+        ("Red flags", flag_result, flag_detail),
+        (f"Findings in the last {lookback} days", *found),
+        ("Model", *model),
+        ("Checks on the answer", *checks),
+    ]
+    items = []
+    for i, (label, result, detail) in enumerate(rows):
+        state = " decided" + tone if i == decided else (" skipped" if i > decided else "")
+        if i > decided:
+            result, detail = "Not reached", ""
+        detail_html = f"<span class='detail'>{detail}</span>" if detail else ""
+        items.append(
+            f"<li class='step{state}'><span class='label'>{_e(label)}</span>"
+            f"<span class='result'>{result}</span>{detail_html}</li>"
+        )
+    return f"<ol class='steps'>{''.join(items)}</ol>"
+
+
+def _message(advice: Advice, numbers: dict[str, str]) -> str:
+    if advice.kind == ADVICE:
         body = "".join(
             f"<p>{_e(s.text)}{''.join(_cite(i, numbers) for i in s.finding_ids)}</p>"
             for s in advice.sentences
         )
-        how = (
-            f"Written by {_e(advice.model)} from the findings only. Every sentence cites the "
-            "findings it relies on and passed the safety checks."
-        )
-    else:
+    elif advice.kind == FALLBACK:
         intro, *summaries = advice.text.split("\n")
         items = "".join(f"<li>{_e(s.removeprefix('- '))}</li>" for s in summaries)
-        head, body = "", f"<p>{_e(intro)}</p><ul>{items}</ul>"
-        how = f"Fallback message: {_e(advice.note)}."
+        body = f"<p>{_e(intro)}</p>" + (f"<ul>{items}</ul>" if items else "")
+    else:
+        body = f"<p>{_e(advice.text)}</p>"
     removed = ""
     if advice.dropped:
         rows = "".join(
             f"<li>&ldquo;{_e(d.text)}&rdquo; &mdash; {_e(d.reason)}</li>" for d in advice.dropped
         )
         removed = (
-            f"<details class='removed'><summary>Removed by the checks ({len(advice.dropped)})"
-            f"</summary><ul>{rows}</ul></details>"
+            f"<details class='removed' open><summary>Removed by the checks "
+            f"({len(advice.dropped)})</summary><ul>{rows}</ul></details>"
         )
-    flag_class = " flag" if advice.kind == ESCALATION else ""
-    head = f"<div class='finding-head'>{head}</div>" if head else ""
+    return f"<div class='card message'>{body}{removed}</div>"
+
+
+def _finding_card(number: str, finding: Finding, still: bool) -> str:
+    facts = [
+        _period(finding.start, finding.end),
+        f"{finding.days} day" + ("s" if finding.days != 1 else ""),
+        f"confirmed {_day(finding.confirmed_on)}",
+        f"strength {finding.strength:.1f} spreads",
+        "may still be going on" if still else "ended",
+    ]
     return (
-        f"<div class='card advice{flag_class}'>{head}{body}<p class='muted'>{how} As of "
-        f"{advice.as_of}.</p>{removed}</div>"
+        f"<div class='card finding' id='{number}'><div class='finding-head'>"
+        f"<span class='chip finding'>&#9650; {number}</span><h3>{_e(_title(finding))}</h3>"
+        f"<code class='muted'>{_e(finding.id)}</code></div>"
+        f"<div class='facts'>{' &middot; '.join(_e(f) for f in facts)}</div>"
+        f"<p>{_e(finding.summary)}</p>{_evidence(finding)}</div>"
+    )
+
+
+def _flag_card(flag: RedFlag) -> str:
+    placeholder = " &middot; placeholder threshold" if flag.rule.placeholder else ""
+    values = ", ".join(
+        f"{_day(d, False)}: {display.value(flag.rule.metric, v)}" for d, v in flag.values
+    )
+    return (
+        "<div class='card finding'><div class='finding-head'><span class='chip critical'>"
+        f"&#9888; Red flag</span><h3>{_e(flag.rule.describe().capitalize())}</h3>"
+        f"<code class='muted'>{_e(flag.rule.id)}</code></div>"
+        f"<div class='facts'>{_e(_period(flag.start, flag.end))} &middot; confirmed "
+        f"{_e(_day(flag.confirmed_on))}{placeholder}</div><p>{_e(values)}</p></div>"
     )
 
 
@@ -500,54 +713,85 @@ def render(
     analysis: Analysis,
     series: dict[Metric, Series],
     rules: Rules,
+    safety_rules: SafetyRules,
+    advice: Advice,
     truth: Truth | None = None,
-    red_flags: Sequence[RedFlag] = (),
-    advice: Advice | None = None,
+    window_days: int = WINDOW_DAYS,
 ) -> str:
-    """The report for one person as a complete HTML page."""
-    every_day = [d.day for days in analysis.scored.values() for d in days]
+    """The report for one person on `advice.as_of`, as a complete HTML page."""
+    as_of = advice.as_of
+    scored = {m: [d for d in days if d.day <= as_of] for m, days in analysis.scored.items()}
+    every_day = [d.day for days in scored.values() for d in days]
     if not every_day:
-        raise ValueError(f"{analysis.person_id} has no data")
-    first, last = min(every_day), max(every_day)
-    numbered = [(f"F{i}", f) for i, f in enumerate(analysis.findings, start=1)]
-    advice_section = ""
-    if advice is not None:
-        advice_section = "<h2>Advice</h2>" + _advice_card(advice, {f.id: n for n, f in numbered})
+        raise ValueError(f"{analysis.person_id} has no data up to {as_of}")
+    start = min(every_day)
+    first = max(start, as_of - timedelta(days=window_days - 1))
 
-    if numbered:
-        cards = "".join(
-            f"<div class='card' id='{n}'><div class='finding-head'><span class='chip'>"
-            f"&#9650; {n}</span>"
-            f"<h3>{_e(f.label.replace('_', ' '))}</h3><span class='muted'>confirmed "
-            f"{f.confirmed_on} &middot; strength {f.strength:.1f} spreads &middot; "
-            f"<code>{_e(f.id)}</code></span></div><p>{_e(f.summary)}</p>{_evidence(f)}</div>"
-            for n, f in numbered
+    known = find(analysis.person_id, scored, rules)
+    known += [f for f in advice.findings if f.id not in {k.id for k in known}]
+    numbered = [(f"F{i}", f) for i, f in enumerate(known, start=1)]
+    numbers = {f.id: n for n, f in numbered}
+    recent = {f.id for f in advice.findings}
+    lookback = safety_rules.lookback_days
+
+    tone, chip, headline = _verdict(advice, lookback)
+    decision = (
+        f"<div class='card decision {tone}'><div class='verdict'>{chip}<h2>{_e(headline)}</h2>"
+        f"</div>{_steps(advice, lookback, numbers)}</div>"
+    )
+
+    flags = "".join(_flag_card(f) for f in advice.red_flags)
+    cards = "".join(
+        _finding_card(n, f, ongoing(f, scored, as_of)) for n, f in numbered if f.id in recent
+    )
+    if not cards and not flags:
+        cards = (
+            f"<div class='card'><p class='muted'>No finding in the last {lookback} days.</p></div>"
         )
-    else:
-        cards = "<div class='card'><p>No lasting deviation from the usual range.</p></div>"
+    earlier = [(n, f) for n, f in numbered if f.id not in recent]
+    if earlier:
+        rows = "".join(
+            f"<li>{n} {_e(_title(f))}, {_e(_period(f.start, f.end))}</li>" for n, f in earlier
+        )
+        cards += (
+            f"<details><summary>Earlier findings, before the last {lookback} days "
+            f"({len(earlier)})</summary><ul>{rows}</ul></details>"
+        )
 
-    flag_cards = "".join(_flag_card(f) for f in red_flags)
-
-    sections = []
+    charts = []
     for metric in ORDER:
-        days = analysis.scored.get(metric)
+        days = [d for d in scored.get(metric, []) if d.day >= first]
         if not days:
             continue
-        mine = [(n, f) for n, f in numbered if metric in f.metrics]
+        mine = [(n, f) for n, f in numbered if metric in f.metrics and f.end >= first]
         implausible = sum(1 for d in days if d.status is DayStatus.IMPLAUSIBLE)
         caption = f"{DEFINITIONS[metric].capitalize()}. {len(days)} days with data"
         if implausible:
-            caption += f", {implausible} implausible readings not drawn"
-        chart = _chart(metric, days, series.get(metric, {}), mine, first, last, truth)
-        sections.append(
-            f"<h2>{_e(metric.label.capitalize())}</h2><div class='card'><figure>{chart}"
+            reading = "reading" if implausible == 1 else "readings"
+            caption += f", {implausible} implausible {reading} not drawn"
+        chart = _chart(metric, days, series.get(metric, {}), mine, first, as_of, truth)
+        charts.append(
+            f"<div class='card'><div class='metric-head'>"
+            f"<h3>{_e(metric.label.capitalize())}</h3></div><figure>{chart}"
             f"<figcaption>{_e(caption)}.</figcaption></figure>{_table(metric, days)}</div>"
         )
 
-    period = f"{first} to {last}, {(last - first).days + 1} days"
-    title = f"{analysis.person_id}: personal baseline report"
+    payload = json.dumps(advice.as_dict(), indent=2, ensure_ascii=False)
+    shown_days = (as_of - first).days + 1
+    history = (as_of - start).days + 1
+    title = f"{analysis.person_id} on {_day(as_of)}"
+    placeholders = (
+        f", {len(safety_rules.placeholders)} placeholder thresholds"
+        if safety_rules.placeholders
+        else ""
+    )
+    meta = (
+        f"Data from {_day(start)} to {_day(as_of)} ({history} days) &middot; rules version "
+        f"{rules.version} &middot; safety rules version {safety_rules.version}"
+        f"{_e(placeholders)}"
+    )
     synthetic = (
-        " The data is synthetic; the grey bars under each chart show the scenarios it was "
+        " The data is synthetic; the grey bars under the charts show the scenarios it was "
         "generated with."
         if truth is not None
         else ""
@@ -557,25 +801,54 @@ def render(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{_e(title)}</title>
+<title>{_e(title)}: bodybaseline</title>
 <style>{STYLE}</style>
 </head>
 <body>
 <div class="viz-root">
 <main>
+<div class="eyebrow">bodybaseline &middot; what the engine decided</div>
 <h1>{_e(title)}</h1>
-<p class="meta">{_e(period)} &middot; rules {_e(rules.path)}, version {rules.version}</p>
-<div class="notice"><p><strong>Not a medical device.</strong> Findings describe changes in the
-data against this person's own usual range. They do not diagnose and are not medical
-advice.{_e(synthetic)}</p></div>
-{advice_section}
-{"<h2>Red flags</h2>" + flag_cards if red_flags else ""}
-<h2>Findings</h2>
-{cards}
+<p class="meta">{meta}</p>
+<p class="notice"><strong>Not a medical device.</strong> Findings describe changes against this
+person's own usual range. They do not diagnose and are not medical advice. Only data up to
+{_e(_day(as_of))} is used.{_e(synthetic)}</p>
+
+{decision}
+
+<section>
+<h2>What the person would see</h2>
+<p class="lead">The plain text a product would show, with the findings each sentence relies
+on. The product decides how it looks.</p>
+{_message(advice, numbers)}
+</section>
+
+<section>
+<h2>Why: the findings behind it</h2>
+<p class="lead">Lasting changes against the person's usual range in the last {lookback} days,
+each with every data point behind it.</p>
+{flags}{cards}
+</section>
+
+<section>
+<h2>The data the engine had</h2>
+<p class="lead">The last {shown_days} days up to {_e(_day(as_of))}. Hover a chart, or focus it
+and use the arrow keys, to read each day.</p>
 {_legend(truth is not None)}
-{"".join(sections)}
-<footer>Made with bodybaseline. The usual level is the median of the 28 days before each day; the
-shaded range is {BAND_WIDTH:g} spreads either side. Every value is in the table views.</footer>
+{"".join(charts)}
+</section>
+
+<section>
+<h2>What the app receives</h2>
+<p class="lead">The same decision as data, from <code>Advice.as_dict()</code> or
+<code>bodybaseline advise --json</code>.</p>
+<div class="card"><details><summary>JSON ({len(payload.splitlines())} lines)</summary>
+<pre>{_e(payload)}</pre></details></div>
+</section>
+
+<footer>Made with bodybaseline. The usual level is the median of the 28 days before each day;
+the shaded range is {BAND_WIDTH:g} spreads either side. A device change starts a new baseline,
+and a time-zone change leaves a few days out. Every value is in the table views.</footer>
 </main>
 </div>
 <script>{SCRIPT}</script>

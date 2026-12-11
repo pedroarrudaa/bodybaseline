@@ -34,7 +34,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [ ] Problems found on their side go upstream as issues or pull requests. Reported so far: [#2186](https://github.com/the-momentum/open-wearables/issues/2186), a Compose setting that moves the port svix-server uses inside the network.
 - [ ] **For product teams.** The first users are teams that build a product on wearable data: they need to see it work and to know how it fits their system.
   - [x] How to call it from code, and every field of what it returns, with an example that a test runs.
-  - [ ] A report that shows what the engine decided for a person and why, with the numbers behind it.
+  - [x] A report that shows what the engine decided for a person and why, with the numbers behind it.
   - [ ] A one-command demo with no network and no API key.
 - [ ] **Privacy.** A consent record per person, erasure of one person's data across every store, no health values in logs, and a retention limit.
 - [ ] **Live updates.** Receive new-data notifications and recompute only the days and findings they affect.

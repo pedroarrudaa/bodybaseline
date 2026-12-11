@@ -41,6 +41,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - A red flag now counts while it is present in the lookback window, however long ago it was confirmed. Before, a red flag confirmed more than 14 days earlier stopped escalating even when it was still present.
 - The advice prompt no longer contains the date, and it says whether each finding is ongoing or has ended. The prompt now stays the same while the findings do not change, so an answer can be reused.
 - In the number check, an ISO date counts as one token. Before, a date such as 2026-04-09 made a loose "9" look supported.
+- `bodybaseline report` now shows one person on one day, for the team building a product: the decision and the four steps behind it (red flags, recent findings, the model, the checks), what the person would see, the findings with their data points, charts of the last `--window` days (default 56) up to that day, and the JSON a product receives. Data after the report's day is left out, and the advice is always included: without a model, recent findings show the fallback.
 - The advice JSON (`advise --json`, `Advice.as_dict()`) now carries the findings themselves, with their evidence, instead of only their ids, so a product gets what to show and why in one object.
 - `claude -p` runs on `claude-opus-5` by default, since the CLI does not accept the 5.5 id. A replay with no model given uses the only model in the recording.
 - A time zone can be a fixed offset such as `UTC+02:00`, for sources that give only the offset.

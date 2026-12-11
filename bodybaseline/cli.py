@@ -286,15 +286,15 @@ def _report(args: argparse.Namespace) -> int:
         if truth is None:
             raise daily.DataError(f"{args.truth}: no truth for {person_id!r}")
     safety_rules = safety.load(args.safety)
-    flags = safety.red_flags(analysis.scored, safety_rules)
-    backend = _backend(args)
-    shown = advice.advise(analysis, rules, safety_rules, backend, args.as_of)
-    if backend is None and shown.kind == advice.FALLBACK:
-        shown = None  # advice needs a model and none was asked for: leave the section out
-    page = report.render(analysis, metrics, rules, truth, red_flags=flags, advice=shown)
+    if args.window < 7:
+        raise daily.DataError("--window must be at least 7 days")
+    shown = advice.advise(analysis, rules, safety_rules, _backend(args), args.as_of)
+    page = report.render(
+        analysis, metrics, rules, safety_rules, shown, truth, window_days=args.window
+    )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(page, encoding="utf-8")
-    print(f"{person_id}: {len(analysis.findings)} findings; wrote {args.out}")
+    print(f"{person_id} on {shown.as_of}: {shown.kind}; wrote {args.out}")
     return 0
 
 
@@ -460,7 +460,13 @@ def build_parser() -> argparse.ArgumentParser:
     page.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     page.add_argument("--out", required=True, help="the HTML file to write")
     page.add_argument(
-        "--as-of", type=date.fromisoformat, help="advice date; default: the last day with data"
+        "--as-of", type=date.fromisoformat, help="report date; default: the last day with data"
+    )
+    page.add_argument(
+        "--window",
+        type=int,
+        default=report.WINDOW_DAYS,
+        help=f"days shown in the charts, ending on the report date (default {report.WINDOW_DAYS})",
     )
     _model_options(page)
     page.set_defaults(run=_report)

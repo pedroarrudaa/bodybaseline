@@ -245,7 +245,7 @@ WARNING: 4 of 4 red-flag thresholds are placeholders and the file is not signed 
 check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You may have'; diagnosis: 'infection'; medication: 'ibuprofen'; dosage: '400 mg'
 ```
 
-`bodybaseline findings` and `bodybaseline report` list red flags before the findings. A red flag counts for advice while it is present in the lookback window (14 days by default), however long ago it started.
+`bodybaseline findings` lists red flags before the findings, and `bodybaseline report` shows them in the decision. A red flag counts for advice while it is present in the lookback window (14 days by default), however long ago it started.
 
 ## Advice
 
@@ -342,26 +342,30 @@ How to read it:
 
 ## Report
 
-`bodybaseline report` writes one self-contained HTML page per person. It needs no network and fits in an e-mail attachment:
+`bodybaseline report` writes one self-contained HTML page for one person on one day. It is for the team building a product, to see what the engine decided and why; a product shows the person its own screens. The page needs no network and fits in an e-mail attachment:
 
 ```bash
 bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/truth.json \
   --as-of 2026-02-25 --replay recordings/advice-demo.jsonl --out data/reports/demo.html
 ```
 
-- **Advice first,** as of `--as-of` (default: the last day with data). Each sentence links to the findings it cites, and the sentences the checks removed are listed under it. The model options are the same as for `advise`. Without one, the advice section appears only when no model is needed (a red flag, or no recent finding).
-- **Then the findings**, each with the data points behind it.
-- **Then one chart per metric:** the daily values against the person's usual range and usual level, with finding periods, device and time-zone changes marked.
-- **Reading values:** a hover readout, also reachable with the arrow keys, and a table view for every chart.
+- **Only what was known that day.** The page uses the data up to `--as-of` (default: the last day with data), as the advice does. Later days are not drawn.
+- **The decision first,** and the four steps that led to it: red flags, findings in the lookback window, the model, the checks on its answer. The step that decided is marked; the steps after it were not reached.
+- **What the person would see:** the plain text, each sentence linked to the findings it cites, and anything the checks removed.
+- **Why: the findings,** each with its period, confirmation day, strength, whether it may still be going on, and every data point behind it.
+- **The data the engine had:** one chart per metric over the last `--window` days (default 56), with the usual range and level, finding periods, the data points behind each finding, and device and time-zone changes. Hover a chart, or focus it and use the arrow keys, to read each day; every chart has a table view.
+- **What the app receives:** the same decision as JSON, as in [Use it from your code](#use-it-from-your-code).
 - **Synthetic data:** `--truth` adds the injected scenarios under each chart, so the findings can be checked against what really happened.
 
-![The report for the demo person: checked advice with links to the two findings it cites, then the findings](docs/img/report-demo.png)
+The model options are the same as for `advise`. Without one, a red flag and "no recent finding" show as they would in a product, and recent findings show the fallback.
+
+![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](docs/img/report-demo.png)
 
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. Next is making it easy for a product team to try: a report that shows what the engine decided and why, and a one-command demo. Privacy comes after that.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. The report shows what the engine decided for a person and why. Next is a one-command demo, so a product team can try it with nothing to set up. Privacy comes after that.
 
 ## Development
 
