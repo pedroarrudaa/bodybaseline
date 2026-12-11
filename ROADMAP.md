@@ -36,6 +36,10 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [x] How to call it from code, and every field of what it returns, with an example that a test runs.
   - [x] A report that shows what the engine decided for a person and why, with the numbers behind it.
   - [x] A one-command demo with no network and no API key.
-- [ ] **Privacy.** A consent record per person, erasure of one person's data across every store, no health values in logs, and a retention limit.
+- [ ] **Privacy.**
+  - [x] A map of where the data goes, and no health values in error messages, logs or the advice note.
+  - [ ] A consent record per person, checked before any model call.
+  - [ ] Erasure of one person's data across every store, with a receipt.
+  - [ ] A retention limit.
 - [ ] **Live updates.** Receive new-data notifications and recompute only the days and findings they affect.
 - [ ] **Packaging.** PyPI-ready metadata, a user guide and a release workflow on version tags.

@@ -36,6 +36,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - A row that names no device is taken to come from the device its provider last named for the same metric, so a WHOOP recovery score stored without a data source does not start a new baseline.
 - `bodybaseline demo` runs everything on one synthetic person, with no network and no API key, writes every file into one folder and opens the report. The recorded demo answer now ships inside the package (`bodybaseline/recordings/`), so the demo also works after installing.
 - README section "Use it from your code": how a product calls bodybaseline for one person and day, and every field of what it gets back. A test runs the example as written.
+- [docs/privacy.md](docs/privacy.md), a map of the data: what each command writes, what leaves the machine, what the Anthropic SDK logs, and what a product still has to do itself.
 - `tests/test_privacy.py` plants a marker value in broken data files, failing model calls and failing Open Wearables responses. It checks that the marker never reaches stderr, a log record at any level, or the advice note.
 
 ### Changed

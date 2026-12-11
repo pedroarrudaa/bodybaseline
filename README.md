@@ -163,7 +163,7 @@ What `result.as_dict()` holds:
 | `sentences` | For `advice`: each sentence with the ids of the findings it relies on, so the product can link them. |
 | `findings` | The findings behind this answer, from the lookback window of the safety file: `id`, `kind`, `metrics`, `direction`, `start`, `end`, `confirmed_on`, `days`, `strength`, a `summary`, and every data point in `evidence` (`day`, `metric`, `value`, `unit`, `usual` and the distance in `spreads`). |
 | `red_flags` | For `escalation`: each rule met, with its days, its values and the source of the rule. |
-| `dropped`, `violations`, `note` | What the checks removed and why, for an audit log, not for the person. |
+| `dropped`, `violations`, `note` | What the checks removed and why, for an audit trail, not for the person. `note` says why the answer fell back and never holds a health value, so it can go in an ordinary log. The removed sentences can repeat numbers from the findings: keep them with the person's data. |
 | `model`, `input_tokens`, `output_tokens`, `seconds` | The model call, if any, and its size and time. |
 
 `person_id` and `as_of` say whose answer it is and for which day. `analyse` also returns every scored day (`person.scored`), for products that draw their own charts.
@@ -392,11 +392,19 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 
 The model options are the same as for `advise`. Without one, a red flag and "no recent finding" show as they would in a product, and recent findings show the fallback.
 
+## Privacy
+
+bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself.
+
+- **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
+- **What a model sees:** the recent findings, each with its id, metrics, status and summary. It does not see the person id, the date of the advice or the daily values.
+- **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
+
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Next is privacy: consent, erasure, no health values in logs, and retention.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy has started with a map of the data and no health values in diagnostics. Consent, erasure and retention come next.
 
 ## Development
 
