@@ -559,19 +559,6 @@ def _erase(args: argparse.Namespace) -> int:
     return 0 if done.complete else 1
 
 
-ADVICE_NOW = {
-    update.UNCHANGED: "unchanged; the last advice still stands",
-    update.NO_DATA: "none; no data is left for this person",
-    "model": "a model is needed again; what it would see changed",
-    "escalation": "now the escalation message",
-    "no recent finding": "now the message for no recent finding",
-}
-
-
-def _listed(ids: list[str], word: str) -> str:
-    return f"{len(ids)} {word} ({', '.join(ids)})" if ids else f"none {word}"
-
-
 def _update(args: argparse.Namespace) -> int:
     rules = rules_module.load(args.rules)
     safety_rules = safety.load(args.safety)
@@ -586,29 +573,7 @@ def _update(args: argparse.Namespace) -> int:
         person_id=args.person,
         dry_run=args.dry_run,
     )
-    print(
-        f"{done.person_id}, {done.start} to {done.end}: {done.added} rows added, "
-        f"{done.changed} changed, {done.removed} removed, {done.same} the same"
-    )
-    if done.days:
-        parts = [
-            f"{metric.label} {len(days)}"
-            + (f" ({days[0]} to {days[-1]})" if len(days) > 1 else f" ({days[0]})")
-            for metric, days in done.days.items()
-        ]
-        print(f"days with another result: {'; '.join(parts)}")
-    else:
-        print("days with another result: none")
-    print(
-        f"findings: {_listed(done.new_findings, 'new')}; "
-        f"{_listed(done.changed_findings, 'changed')}; "
-        f"{_listed(done.gone_findings, 'no longer found')}"
-    )
-    print(
-        f"red flags: {_listed(done.new_flags, 'new')}; "
-        f"{_listed(done.gone_flags, 'no longer found')}"
-    )
-    print(f"advice: {ADVICE_NOW[done.advice]}")
+    print("\n".join(done.lines()))
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(done.as_dict(), indent=1) + "\n"

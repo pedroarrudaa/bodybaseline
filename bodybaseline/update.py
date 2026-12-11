@@ -114,6 +114,40 @@ class Changes:
             "model_needed": self.model_needed,
         }
 
+    def lines(self) -> list[str]:
+        """What changed, in words: counts, days, ids and the advice path, never a value."""
+        days = "none"
+        if self.days:
+            days = "; ".join(
+                f"{metric.label} {len(ds)} "
+                + (f"({ds[0]} to {ds[-1]})" if len(ds) > 1 else f"({ds[0]})")
+                for metric, ds in self.days.items()
+            )
+        return [
+            f"{self.person_id}, {self.start} to {self.end}: {self.added} rows added, "
+            f"{self.changed} changed, {self.removed} removed, {self.same} the same",
+            f"days with another result: {days}",
+            f"findings: {_listed(self.new_findings, 'new')}; "
+            f"{_listed(self.changed_findings, 'changed')}; "
+            f"{_listed(self.gone_findings, 'no longer found')}",
+            f"red flags: {_listed(self.new_flags, 'new')}; "
+            f"{_listed(self.gone_flags, 'no longer found')}",
+            f"advice: {ADVICE_NOW[self.advice]}",
+        ]
+
+
+ADVICE_NOW = {
+    UNCHANGED: "unchanged; the last advice still stands",
+    NO_DATA: "none; no data is left for this person",
+    LABELS[MODEL]: "a model is needed again; what it would see changed",
+    "escalation": "now the escalation message",
+    "no recent finding": "now the message for no recent finding",
+}
+
+
+def _listed(ids: list[str], word: str) -> str:
+    return f"{len(ids)} {word} ({', '.join(ids)})" if ids else f"none {word}"
+
 
 def state(
     observations: Sequence[Observation], person_id: str, rules: Rules, safety_rules: SafetyRules
