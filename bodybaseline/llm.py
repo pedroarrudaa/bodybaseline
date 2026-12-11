@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+import os
+import secrets
 import subprocess
 import time
 from dataclasses import asdict, dataclass
@@ -24,6 +27,9 @@ class Completion:
 
 
 class Backend(Protocol):
+    """A way to ask a model. A backend that keeps records may also have `for_person(person_id)`,
+    which returns the same backend told whose call it is; `advise` uses it when it is there."""
+
     model: str
 
     def complete(self, system: str, prompt: str, schema: dict[str, Any]) -> Completion: ...
@@ -154,19 +160,84 @@ def prompt_key(model: str, system: str, prompt: str) -> str:
     return hashlib.sha256(f"{model}\x00{system}\x00{prompt}".encode()).hexdigest()
 
 
-class RecordingBackend:
-    """Wraps a live backend and appends every exchange to a JSON-lines file."""
+SUBJECTS_SCHEMA = "bodybaseline.subjects/1"
 
-    def __init__(self, inner: Backend, path: str | Path):
+
+def subjects_path(recording: str | Path) -> Path:
+    """Where a recording keeps its map of marks by default: `NAME.subjects.json` next to it."""
+    return Path(recording).with_suffix(".subjects.json")
+
+
+class Subjects:
+    """The random marks that stand for people in a recording, and the only link back to them.
+
+    A mark is 32 random hex characters from `secrets`, with no relation to the person id, so a
+    recording read alone does not say whose answers it holds. The map is a separate file,
+    created readable by its owner only, and can be kept apart from the recording. Erasing a
+    person removes their entry, after which any row of theirs left anywhere has no way back.
+    """
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+
+    def read(self) -> dict[str, str]:
+        """person id -> mark."""
+        if not self.path.exists():
+            return {}
+        document = json.loads(self.path.read_text(encoding="utf-8"))
+        return {entry["person_id"]: entry["subject"] for entry in document["subjects"]}
+
+    def mark(self, person_id: str) -> str:
+        """The person's mark, made the first time it is asked for."""
+        marks = self.read()
+        if person_id not in marks:
+            marks[person_id] = secrets.token_hex(16)
+            self._write(marks)
+        return marks[person_id]
+
+    def _write(self, marks: dict[str, str]) -> None:
+        entries = [{"person_id": p, "subject": s} for p, s in marks.items()]
+        text = json.dumps({"schema": SUBJECTS_SCHEMA, "subjects": entries}, indent=1) + "\n"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_name(f".{self.path.name}.writing")
+        try:
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            os.replace(temporary, self.path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+class RecordingBackend:
+    """Wraps a live backend and appends every exchange to a JSON-lines file.
+
+    A row holds the prompt's key, the model, the answer and its size, never the prompt. When
+    `advise` says whose call it is, the row also holds that person's random mark from the
+    subjects map (by default next to the recording), so that erasing the person can find their
+    rows exactly.
+    """
+
+    def __init__(self, inner: Backend, path: str | Path, subjects: str | Path | None = None):
         self.inner = inner
         self.model = inner.model
         self.path = Path(path)
+        self.subjects = Subjects(subjects or subjects_path(path))
+        self.person_id = ""
+
+    def for_person(self, person_id: str) -> RecordingBackend:
+        bound = copy.copy(self)
+        bound.person_id = person_id
+        return bound
 
     def complete(self, system: str, prompt: str, schema: dict[str, Any]) -> Completion:
+        key = prompt_key(self.model, system, prompt)
+        record: dict[str, Any] = {"key": key, "model": self.model}
+        if self.person_id:  # before the call: if the map cannot be read, nothing is sent
+            record["subject"] = self.subjects.mark(self.person_id)
         completion = self.inner.complete(system, prompt, schema)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
-            record = {"key": prompt_key(self.model, system, prompt), "model": self.model}
             handle.write(json.dumps({**record, **asdict(completion)}, ensure_ascii=False) + "\n")
         return completion
 

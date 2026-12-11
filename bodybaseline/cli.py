@@ -55,6 +55,11 @@ def _model_options(parser: argparse.ArgumentParser) -> None:
         "or the one in the --replay file",
     )
     group.add_argument("--record", help="append every model call to this JSON-lines file")
+    group.add_argument(
+        "--subjects",
+        help="where --record keeps the map from random marks to people; "
+        "default: NAME.subjects.json next to the recording",
+    )
     group.add_argument("--replay", help="answer from a recording instead of calling a model")
 
 
@@ -70,6 +75,8 @@ def _consent(args: argparse.Namespace) -> list[consent.Event]:
 
 
 def _backend(args: argparse.Namespace) -> llm.Backend | None:
+    if args.subjects and not args.record:
+        raise llm.BackendError("--subjects needs --record")
     if args.replay:
         if args.backend or args.record:
             raise llm.BackendError("--replay cannot be combined with --backend or --record")
@@ -83,7 +90,7 @@ def _backend(args: argparse.Namespace) -> llm.Backend | None:
         live = llm.AnthropicBackend(args.model or llm.DEFAULT_MODEL)
     else:
         live = llm.ClaudeCliBackend(args.model or llm.CLI_MODEL)
-    return llm.RecordingBackend(live, args.record) if args.record else live
+    return llm.RecordingBackend(live, args.record, args.subjects) if args.record else live
 
 
 def _advise(args: argparse.Namespace) -> int:
@@ -449,14 +456,15 @@ def _erase(args: argparse.Namespace) -> int:
     verb = "would be removed" if args.dry_run else "removed"
     print(f"{args.person}: {len(done.items)} files, {len(checked)} recognised")
     width = max((len(str(i.path)) for i in done.items), default=0)
+    kinds = max((len(i.kind or "not checked") for i in done.items), default=0)
     for item in done.items:
         if item.kind is None:
-            print(f"  {'not checked':<16} {str(item.path):<{width}}  {item.reason}")
+            print(f"  {'not checked':<{kinds}}  {str(item.path):<{width}}  {item.reason}")
             continue
         line = erase.result(item)
         if args.dry_run and item.found:
             line = line.replace("deleted", "to delete").replace("removed", verb)
-        print(f"  {item.kind:<16} {str(item.path):<{width}}  {line}")
+        print(f"  {item.kind:<{kinds}}  {str(item.path):<{width}}  {line}")
     if done.recordings:
         print(f"recordings: {done.recordings}")
     if args.dry_run:
@@ -482,11 +490,11 @@ def _erase(args: argparse.Namespace) -> int:
     if len(checked) < len(done.items):
         missed = len(done.items) - len(checked)
         reasons.append(f"{missed} file{'s' if missed != 1 else ''} not checked")
-    kept = sum(i.remaining_rows > 0 for i in checked if i.kind == erase.RECORDING)
+    kept = sum(i.unattributed > 0 for i in checked if i.kind == erase.RECORDING)
     if kept:
         reasons.append(
-            f"{kept} recording{'s' if kept != 1 else ''} keep rows with no person id, which "
-            "could still be theirs; delete them to be sure"
+            f"{kept} recording{'s keep' if kept != 1 else ' keeps'} rows that cannot be shown to "
+            "be someone else's; give the subjects map next to it, or delete it to be sure"
         )
     print(f"complete: {'yes' if done.complete else 'no (' + '; '.join(reasons) + ')'}")
     erase.write_receipt(done, args.receipt)

@@ -16,7 +16,8 @@ Health values appear in what a command is asked to produce. That is the point of
 | `advise`, printed or `--json` | yes | the advice, the findings it used with their evidence, the sentences the checks removed and why |
 | `report --out` | yes | all of the above for one person, with charts of the daily values |
 | A consent file (`--consent`), written by the product | no | each person's consent events: given or withdrawn, when, and the version of the text |
-| `--record` file | yes | per model call: the model, its answer (which repeats numbers from the findings), tokens, time, and a SHA-256 key of model, system prompt and prompt; no person id and no prompt |
+| `--record` file | yes | per model call: the model, its answer (which repeats numbers from the findings), tokens, time, a SHA-256 key of model, system prompt and prompt, and the person's random mark; no person id and no prompt (see [Model recordings](#model-recordings)) |
+| The subjects map of a recording, `NAME.subjects.json` or `--subjects` | no | each person id and its random mark; created readable by its owner only |
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
@@ -74,6 +75,15 @@ The file `--consent` reads:
 
 From code, pass the person's events as `consent.Event` objects: `advice.advise(..., consent=events)`. Without any, no model is asked.
 
+## Model recordings
+
+`--record FILE` keeps every model call, so that tests and demos can replay it offline. A row holds the model, the answer, tokens, time and a SHA-256 key of the model, the system prompt and the prompt. It does not hold the prompt or the person id.
+
+- **A random mark instead of the person.** When `advise` makes the call, the row also carries the person's mark: 32 hex characters from Python's `secrets`, made the first time the person is recorded. It has no relation to the person id, so it cannot be worked out from it.
+- **The map kept apart.** Which mark belongs to whom is written only in the subjects map: `NAME.subjects.json` next to the recording, or the file given with `--subjects`. It is created readable by its owner only (mode 600), and it can be kept somewhere else than the recording, with tighter access.
+- **What the mark does not do.** It is a pseudonym, not anonymity. One person's rows share one mark, so they can be linked to each other. Anyone with the map, or with the person's daily data to rebuild the prompt keys, can link them to the person. A recording of real people is still personal data under the GDPR. With real people, do not record at all: recordings are for tests and demos.
+- **Erasure.** `erase` removes the person's rows by their mark and their entry from the map (see below). After that, the map no longer leads to them from a copy of their rows left elsewhere, unless a copy of the map was kept too.
+
 ## Erasing one person
 
 `bodybaseline erase PERSON PATH... --receipt FILE` removes one person from the files and folders given.
@@ -84,21 +94,21 @@ From code, pass the person's events as `consent.Event` objects: `advice.advise(.
   - `findings --json`;
   - the advice JSON;
   - the report;
-  - model recordings;
+  - model recordings and their subjects maps;
   - the truth file of synthetic people.
 
   It also recognises a receipt of an earlier erasure, which it keeps. It knows each one by its columns, its `schema` field, or the `generator` tag of the report.
 - **Only that person.** It removes the person's rows, events or entries and leaves everyone else's as they were. The CSV lines of other people stay the same, byte for byte. The advice JSON and the report are about one person, so a file of theirs is deleted.
 - **Nothing passed over in silence.** A file it does not recognise, such as a note or a copy in another format, is listed as not checked and left alone.
-- **Everything read before anything changes.** A model recording holds no person id, so its rows are matched by rebuilding the person's prompts from their daily data: from each daily file alone, and from all of them together. Then every change is made. Each file is rewritten in one step, keeping its permissions, so a crash leaves the old file or the new one, never half of each. A file that cannot be changed does not stop the others.
+- **Everything read before anything changes.** A model recording holds no person id. A row with a random mark is matched through the subjects maps given: the person's rows go, and rows with someone else's mark stay. A row with no mark, or with a mark that no map given explains, is matched by rebuilding the person's prompts from their daily data: from each daily file alone, and from all of them together. Then every change is made, the person's entry in the map included. Each file is rewritten in one step, keeping its permissions, so a crash leaves the old file or the new one, never half of each. A file that cannot be changed does not stop the others.
 - **Read again.** After the changes, every file is read again to count what is left of the person.
 - **The receipt** names the person and the moment, and gives for each file its kind, what was found and removed, what was left, and a SHA-256 of the file before and after. It holds no health value. It is the one record of the person that the erasure leaves on purpose, so that it can be shown later what was done. How long to keep it is the product's decision.
 - **Complete, or not.** The receipt says `complete: true`, and the command exits with 0, only when every file was recognised, changed where needed and read again without the person. It says no, and exits with 1, when:
   - a file was not checked;
   - a file could not be changed;
-  - a recording keeps rows that could still be the person's.
+  - a recording keeps rows that cannot be shown to be someone else's.
 
-  Recording rows hold no person id. Rows made with other rules, or another version of the prompt, cannot be told apart from someone else's. To be sure, delete the recording. With real people, do not record at all.
+  A marked row whose map was not given, or a row with no mark made with other rules or another version of the prompt, could still be the person's. Give the map with the recording, or delete the recording to be sure. With real people, do not record at all.
 - **`--dry-run`** counts what would be removed and changes nothing.
 
 What it cannot reach:

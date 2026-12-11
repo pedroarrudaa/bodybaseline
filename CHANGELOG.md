@@ -45,11 +45,15 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - The advice JSON names the consent a model call relied on (`consent`: `given_at`, `text_version`), and the report shows it in the model step.
   - `synth` and the demo write `consent.json` with a consent marked synthetic for each person; `advice-eval` uses the same. The replayed advice eval gives the same numbers as before.
 - `bodybaseline erase PERSON PATH... --receipt FILE` removes one person from every file bodybaseline writes (daily data, consent, findings, advice, reports, model recordings, synthetic truth) and leaves everyone else as they were.
-  - Model recording rows, which hold no person id, are matched by rebuilding the person's prompts from their daily data.
+  - Model recording rows hold no person id. They are matched by the person's random mark (below), and rows without one by rebuilding the person's prompts from their daily data.
   - Each file is rewritten in one step and keeps its permissions; a file that cannot be changed does not stop the others.
   - Every file is read again afterwards. The receipt gives, for each file, what was removed and what is left, with a SHA-256 before and after, and no health value.
-  - The erasure is called complete, with exit code 0, only when every file was recognised, changed and found clear. A file it does not recognise, a file it could not change, or a recording that keeps rows with no person id makes it incomplete, with exit code 1.
+  - The erasure is called complete, with exit code 0, only when every file was recognised, changed and found clear. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it incomplete, with exit code 1.
   - `--dry-run` shows what would be removed and changes nothing.
+- Model recordings name people by a random mark.
+  - A call that `advise` makes for a person is recorded with that person's mark: 32 random hex characters, not derived from the id. The map from marks to people is a separate file, `NAME.subjects.json` next to the recording or `--subjects FILE`, created readable by its owner only.
+  - `erase` recognises the map. It removes the person's rows by their mark and their entry from the map, and keeps rows marked as someone else's. With the map, a recording can be erased without the person's daily data.
+  - The receipt counts, for each recording, the rows left marked as someone else's (`rows_left_marked_as_someone_elses`) and the rows left that cannot be attributed (`rows_left_unattributed`).
 
 ### Changed
 

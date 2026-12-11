@@ -329,6 +329,8 @@ def advise(
     base["consent"] = given = consent_module.in_force(consent, analysis.person_id)
     if given is None:
         return Advice(**base, kind=FALLBACK, text=fallback, note=NO_CONSENT)
+    if hasattr(backend, "for_person"):  # a recording marks the row as this person's
+        backend = backend.for_person(analysis.person_id)
 
     try:
         completion = backend.complete(system_prompt(safety_rules), prompt, SCHEMA)

@@ -10,10 +10,12 @@ whether the person is gone, with a SHA-256 of the file before and after. It hold
 and counts, never a health value. It calls the erasure complete only when every file was
 recognised and checked, and when no recording kept rows that might still be the person's.
 
-Model recordings hold no person id. Their rows are matched by rebuilding the person's prompts from
-their daily data, which is why everything is read before anything changes. A recording made with
-other rules, or another version of the prompt, cannot be matched: rows left in a recording keep
-the erasure from being called complete.
+Model recordings hold no person id. A row made by `advise` carries a random mark instead, and the
+subjects map kept next to the recording says whose mark it is: the person's rows go, and rows with
+someone else's mark stay. A row with no mark, or a mark that no map given here explains, is
+matched by rebuilding the person's prompts from their daily data, which is why everything is read
+before anything changes. A row that is neither the person's nor shown to be someone else's keeps
+the erasure from being called complete: it could still be theirs.
 
 What this cannot reach: backups, copies of these files elsewhere, and what was already sent to a
 model provider. Deleting a file also does not wipe the disk blocks it used; encryption at rest is
@@ -50,6 +52,7 @@ FINDINGS = "findings"
 ADVICE = "advice"
 REPORT = "report"
 RECORDING = "model recording"
+SUBJECTS = "recording subjects"
 TRUTH = "synthetic truth"
 RECEIPT = "erasure receipt"
 EMPTY = "empty file"
@@ -59,8 +62,16 @@ LISTS = {
     daily.SCHEMA: (DAILY, "row"),
     consent.SCHEMA: (CONSENT, "event"),
     FINDINGS_SCHEMA: (FINDINGS, "entry"),
+    llm.SUBJECTS_SCHEMA: (SUBJECTS, "entry"),
 }
-LIST_KEYS = {DAILY: "observations", CONSENT: "events", FINDINGS: "people", TRUTH: "people"}
+LIST_KEYS = {
+    DAILY: "observations",
+    CONSENT: "events",
+    FINDINGS: "people",
+    TRUTH: "people",
+    SUBJECTS: "subjects",
+}
+JSON_LISTS = (DAILY, CONSENT, FINDINGS, TRUTH, SUBJECTS)
 WHOLE_FILE = (ADVICE, REPORT)
 UNREADABLE = (OSError, ValueError, KeyError, TypeError, csv.Error)
 
@@ -77,7 +88,8 @@ class Item:
     before: str = ""
     after: str | None = None
     left: int | None = None
-    remaining_rows: int = 0
+    unattributed: int = 0
+    someone_elses: int = 0
     error: str = ""
 
     @property
@@ -87,12 +99,12 @@ class Item:
     @property
     def clear(self) -> bool:
         """Read again after the erasure, the file holds nothing of the person that could be told
-        apart, and, for a recording, no row is left that could still be theirs."""
+        apart, and, for a recording, every row left is shown to be someone else's."""
         if self.kind is None:
             return False
         if self.kind in (RECEIPT, EMPTY):
             return True
-        return self.left == 0 and self.remaining_rows == 0 and not self.error
+        return self.left == 0 and self.unattributed == 0 and not self.error
 
 
 @dataclass
@@ -126,8 +138,10 @@ class Erasure:
                     "sha256_after": item.after,
                     "person_left": item.left,
                 }
-                if item.remaining_rows:
-                    record["rows_left_without_a_person_id"] = item.remaining_rows
+                if item.someone_elses:
+                    record["rows_left_marked_as_someone_elses"] = item.someone_elses
+                if item.unattributed:
+                    record["rows_left_unattributed"] = item.unattributed
                 if item.error:
                     record["error"] = item.error
             files.append(record)
@@ -161,6 +175,8 @@ def result(item: Item) -> str:
         return item.error
     if item.kind == RECEIPT:
         return "kept: a receipt of an earlier erasure"
+    if item.kind == RECORDING and not item.found:
+        return "no row matched"
     if item.kind == EMPTY or not item.found:
         return "nothing of this person"
     if item.unit == "file":
@@ -196,6 +212,22 @@ def _json(path: Path) -> Any:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Match:
+    """How a recording row is told apart: by a random mark from a subjects map, or by a prompt
+    rebuilt from the person's daily data."""
+
+    keys: frozenset[str] = frozenset()
+    mine: frozenset[str] = frozenset()
+    others: frozenset[str] = frozenset()
+
+    def theirs(self, row: dict[str, Any]) -> bool:
+        return row.get("subject") in self.mine or row["key"] in self.keys
+
+    def someone_elses(self, row: dict[str, Any]) -> bool:
+        return not self.theirs(row) and row.get("subject") in self.others
 
 
 def classify(path: Path) -> tuple[str | None, str, str]:
@@ -251,7 +283,7 @@ def _list(document: Any, kind: str) -> list[Any]:
     return items
 
 
-def count(path: Path, kind: str, person_id: str, keys: set[str]) -> int:
+def count(path: Path, kind: str, person_id: str, match: Match) -> int:
     """How many of the person's records a file holds: rows, events, entries, or 1 for a file
     that is only about them."""
     if kind in (RECEIPT, EMPTY):
@@ -259,14 +291,14 @@ def count(path: Path, kind: str, person_id: str, keys: set[str]) -> int:
     if kind == DAILY and path.suffix.lower() == ".csv":
         with path.open(newline="", encoding="utf-8") as handle:
             return sum(1 for row in csv.DictReader(handle) if _theirs(row, person_id))
-    if kind in (DAILY, CONSENT, FINDINGS, TRUTH):
+    if kind in JSON_LISTS:
         return sum(1 for item in _list(_json(path), kind) if _theirs(item, person_id))
     if kind == ADVICE:
         return int(_theirs(_json(path), person_id))
     if kind == REPORT:
         return int(_meta(path).get("bodybaseline-person") == person_id)
     if kind == RECORDING:
-        return sum(1 for row in _jsonl(path) if row["key"] in keys)
+        return sum(1 for row in _jsonl(path) if match.theirs(row))
     raise ValueError(f"unknown kind {kind!r}")
 
 
@@ -285,7 +317,7 @@ def _replace(path: Path, text: str) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def remove(path: Path, kind: str, person_id: str, keys: set[str]) -> None:
+def remove(path: Path, kind: str, person_id: str, match: Match) -> None:
     if kind in WHOLE_FILE:
         path.unlink()
     elif kind == DAILY and path.suffix.lower() == ".csv":
@@ -300,14 +332,14 @@ def remove(path: Path, kind: str, person_id: str, keys: set[str]) -> None:
         writer.writerow(header)
         writer.writerows(rows)
         _replace(path, buffer.getvalue())
-    elif kind in (DAILY, CONSENT, FINDINGS, TRUTH):
+    elif kind in JSON_LISTS:
         document = _json(path)
         items = _list(document, kind)
         items[:] = [item for item in items if not _theirs(item, person_id)]
         _replace(path, json.dumps(document, indent=1) + "\n")
     elif kind == RECORDING:
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-        kept = [line for line in lines if not (line.strip() and json.loads(line)["key"] in keys)]
+        kept = [line for line in lines if not (line.strip() and match.theirs(json.loads(line)))]
         _replace(path, "".join(kept))
 
 
@@ -372,6 +404,33 @@ def _prompts(
     return {advise(analysis, rules, safety_rules, None, day).prompt for day in days} - {""}
 
 
+def marks(items: Sequence[Item], person_id: str) -> tuple[set[str], set[str], str]:
+    """The person's random marks and everyone else's, from every subjects map among the files,
+    and a sentence on what was found."""
+    mine: set[str] = set()
+    others: set[str] = set()
+    maps = 0
+    for item in items:
+        if item.kind != SUBJECTS:
+            continue
+        try:
+            entries = _list(_json(item.path), SUBJECTS)
+        except UNREADABLE:
+            continue  # the count below marks the file as not readable
+        maps += 1
+        for entry in entries:
+            if isinstance(entry, dict) and entry.get("subject"):
+                (mine if _theirs(entry, person_id) else others).add(str(entry["subject"]))
+    plural = "s" if maps != 1 else ""
+    if not maps:
+        how = "no subjects map among the files, so no row could be matched by a random mark"
+    elif not mine:
+        how = f"no random mark for the person in {maps} subjects map{plural}"
+    else:
+        how = f"rows matched by the person's random mark from {maps} subjects map{plural}"
+    return mine, others, how
+
+
 def recording_keys(
     items: Sequence[Item], person_id: str, rules: Rules, safety_rules: SafetyRules
 ) -> tuple[set[str] | None, str]:
@@ -384,8 +443,8 @@ def recording_keys(
     per_file, unreadable = _observations(items, person_id)
     if not per_file:
         return None, (
-            "none of the person's daily data was among the files, so their prompts could not be "
-            "rebuilt and no recording row could be matched"
+            "none of the person's daily data was among the files, so no row could be matched by "
+            "a prompt rebuilt from it"
         )
     # A recording may have been made from one file or from all of them together: rebuild both.
     sources = per_file + ([[o for rows in per_file for o in rows]] if len(per_file) > 1 else [])
@@ -421,12 +480,17 @@ def erase(
         kind, unit, reason = classify(path)
         items.append(Item(path, kind, reason, unit, before=_sha256(path)))
     rebuilt, how = recording_keys(items, person_id, rules, safety_rules)
-    keys = rebuilt or set()
+    if how:
+        mine, others, by_mark = marks(items, person_id)
+        how = f"{by_mark}; {how}"
+    else:
+        mine, others = set(), set()
+    match = Match(frozenset(rebuilt or ()), frozenset(mine), frozenset(others))
     for item in items:
         if item.kind is None:
             continue
         try:
-            item.found = count(item.path, item.kind, person_id, keys)
+            item.found = count(item.path, item.kind, person_id, match)
         except UNREADABLE:
             item.kind, item.reason = None, f"cannot be read as {item.kind}"
     erasure = Erasure(person_id, items, how, dry_run)
@@ -437,7 +501,7 @@ def erase(
     for item in items:
         if item.kind is not None and item.found:
             try:
-                remove(item.path, item.kind, person_id, keys)
+                remove(item.path, item.kind, person_id, match)
             except UNREADABLE as exc:
                 item.error = f"could not be changed ({type(exc).__name__})"
     for item in items:
@@ -448,11 +512,13 @@ def erase(
             continue
         try:
             item.after = _sha256(item.path)
-            item.left = count(item.path, item.kind, person_id, keys)
+            item.left = count(item.path, item.kind, person_id, match)
             if item.kind == RECORDING:
-                item.remaining_rows = len(_jsonl(item.path))
-                if rebuilt is None:
-                    item.left = None  # without the person's data, no row can be told apart
+                rows = _jsonl(item.path)
+                item.someone_elses = sum(1 for row in rows if match.someone_elses(row))
+                item.unattributed = len(rows) - item.left - item.someone_elses
+                if rebuilt is None and item.unattributed and not item.left:
+                    item.left = None  # rows without a known mark, and no prompt to match them
         except UNREADABLE:
             item.left = None
     return erasure

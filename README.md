@@ -335,7 +335,7 @@ Some of your recent readings are outside the range this tool comments on. Please
 
 - `--backend api` calls the Anthropic API. The default model is `claude-opus-5-5`, with structured output, and a request declined by a safety classifier is retried on a fallback model.
 - `--backend claude-cli` runs `claude -p` on a Claude subscription. The default model is `claude-opus-5`, because the CLI does not accept the 5.5 id.
-- `--record FILE` appends every call to a JSON-lines file.
+- `--record FILE` appends every call to a JSON-lines file. A call made for a person carries a random mark, not their id; the map from marks to people is a separate file, readable by its owner only (`--subjects FILE`, by default `NAME.subjects.json` next to the recording).
 - `--replay FILE` answers from that file, with no network and no key.
 - `--consent FILE` gives the consent events. Without a consent in force, none of the above is asked, a recording included.
 
@@ -410,6 +410,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 - **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
 - **Consent before any model call.** The product records each person's answer as an event: consent given, with the version of the text they agreed to, or withdrawn. Right before a model call, bodybaseline takes the person's latest event at that moment; unless it is a consent given, no model is asked and the person gets the fallback. The check is made at the call, not on the date of the advice, so a person who withdrew is not sent to a model again, even for an earlier day. The advice JSON names the consent each call relied on.
 - **What a model sees:** the recent findings, each with its id, metrics, status and summary. It does not see the person id, the date of the advice or the daily values.
+- **Recordings name no one.** A recorded model call holds neither the prompt nor the person id, only a random mark. The map from marks to people is a separate file, readable by its owner only, so a recording read alone does not say whose answers it holds.
 - **Erasing one person.** `bodybaseline erase` removes a person from every file bodybaseline writes, leaves everyone else as they were, reads each file again, and writes a receipt with no health value in it:
 
   ```console
@@ -421,15 +422,15 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
     daily data       bodybaseline-demo/daily.csv          694 rows removed
     report           bodybaseline-demo/report.html        file deleted
     synthetic truth  bodybaseline-demo/truth.json         1 entry removed
-  recordings: rows matched against 4 prompts rebuilt from the person's data in 1 daily file, with rules version 2 and safety rules version 1
+  recordings: no subjects map among the files, so no row could be matched by a random mark; rows matched against 4 prompts rebuilt from the person's data in 1 daily file, with rules version 2 and safety rules version 1
   read again: p001 is in none of the recognised files
   complete: yes
   wrote erasure-p001.json
   ```
 
-  The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.4 s.
+  The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.3 s. The demo replays a recording shipped with the package, which has no marks, so its row is matched by its prompt.
 
-  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows with no person id makes it say no and exit with 1. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
+  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
 ## Status

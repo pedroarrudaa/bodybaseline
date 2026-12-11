@@ -1,4 +1,7 @@
 import json
+import os
+import re
+import stat
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -11,6 +14,8 @@ from bodybaseline.llm import (
     Completion,
     RecordingBackend,
     ReplayBackend,
+    Subjects,
+    subjects_path,
 )
 
 SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
@@ -31,6 +36,48 @@ def test_record_then_replay(tmp_path):
     assert replay.complete("system", "prompt", SCHEMA) == first
     with pytest.raises(BackendError):
         replay.complete("system", "another prompt", SCHEMA)
+
+
+def test_a_recording_names_people_only_by_a_random_mark_kept_apart(tmp_path):
+    path = tmp_path / "rec.jsonl"
+    backend = RecordingBackend(Scripted(), path)
+    for person in ("p001", "p002", "p001"):
+        backend.for_person(person).complete("system", f"prompt for {person}", SCHEMA)
+    backend.complete("system", "nobody's", SCHEMA)  # a call with no person: no mark
+
+    marks = [json.loads(line).get("subject") for line in path.read_text().splitlines()]
+    assert marks[0] == marks[2] != marks[1] and marks[3] is None
+    assert all(re.fullmatch(r"[0-9a-f]{32}", mark) for mark in marks[:3])
+    assert "p00" not in path.read_text()  # the recording alone does not say whose rows these are
+
+    subjects = subjects_path(path)
+    assert subjects == tmp_path / "rec.subjects.json"
+    assert Subjects(subjects).read() == {"p001": marks[0], "p002": marks[1]}
+    assert stat.S_IMODE(os.stat(subjects).st_mode) == 0o600
+    assert not list(tmp_path.glob(".*writing"))
+
+    # Random, not derived from the id: another recording gives the same person another mark.
+    RecordingBackend(Scripted(), tmp_path / "b.jsonl").for_person("p001").complete("s", "p", SCHEMA)
+    assert Subjects(tmp_path / "b.subjects.json").read()["p001"] != marks[0]
+
+    # Replay reads the rows as before; the mark plays no part in finding an answer.
+    replay = ReplayBackend(path, model="scripted")
+    assert replay.complete("system", "prompt for p002", SCHEMA).text == ANSWER
+
+
+def test_no_call_is_made_when_the_map_cannot_be_read(tmp_path):
+    calls = []
+
+    class Counting(Scripted):
+        def complete(self, system, prompt, schema):
+            calls.append(prompt)
+            return super().complete(system, prompt, schema)
+
+    path = tmp_path / "rec.jsonl"
+    subjects_path(path).write_text("{not json")
+    with pytest.raises(ValueError):
+        RecordingBackend(Counting(), path).for_person("p001").complete("system", "p", SCHEMA)
+    assert calls == [] and not path.exists()
 
 
 def test_anthropic_backend_request_shape():

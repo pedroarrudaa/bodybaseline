@@ -6,13 +6,15 @@ import hashlib
 import json
 import os
 import stat
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from bodybaseline import demo, erase
+from bodybaseline import advice, consent, daily, demo, erase, llm
 from bodybaseline.cli import main
 from bodybaseline.daily import FIELDS
+from bodybaseline.findings import analyse_person
 from bodybaseline.synth import generate_person, write_cohort
 
 CANARY = "987654.321"
@@ -119,10 +121,10 @@ def test_rows_left_in_a_recording_keep_the_erasure_incomplete(tmp_path):
         handle.write(json.dumps(someone_else | {"output_tokens": 0, "seconds": 0}) + "\n")
     code, out, _ = run(["erase", "p001", result.directory, "--receipt", tmp_path / "r.json"])
     assert code == 1
-    assert "complete: no (1 recording keep rows with no person id" in out
+    assert "complete: no (1 recording keeps rows that cannot be shown to be someone else's" in out
     receipt = json.loads((tmp_path / "r.json").read_text())
     (recording,) = [f for f in receipt["files"] if f["kind"] == erase.RECORDING]
-    assert recording["found"] == 1 and recording["rows_left_without_a_person_id"] == 1
+    assert recording["found"] == 1 and recording["rows_left_unattributed"] == 1
     assert receipt["complete"] is False
 
 
@@ -175,7 +177,7 @@ def test_a_failed_write_leaves_the_old_file(store, monkeypatch):
 
     monkeypatch.setattr(erase.os, "replace", broken)
     with pytest.raises(OSError):
-        erase.remove(data, erase.DAILY, "p001", set())
+        erase.remove(data, erase.DAILY, "p001", erase.Match())
     assert sha(data) == before and not list(store.glob(".*erasing"))
 
 
@@ -227,5 +229,66 @@ def test_no_prompt_from_the_person_still_leaves_other_rows_unproven(tmp_path):
     row = {"key": "0" * 64, "model": "m", "text": "{}"}
     (folder / "rec.jsonl").write_text(json.dumps(row) + "\n")
     code, out, _ = run(["erase", "p001", folder, "--receipt", tmp_path / "r.json"])
-    assert code == 1 and "1 recording keep rows with no person id" in out
+    assert code == 1 and "1 recording keeps rows that cannot be shown" in out
     assert "cannot tell whether" not in out
+
+
+class Answer:
+    model = "scripted"
+
+    def complete(self, system, prompt, schema):
+        return llm.Completion("{}", input_tokens=0, output_tokens=0, seconds=0.0)
+
+
+def recorded(folder: Path, people: list[str]) -> Path:
+    """A recording made by `advise` for each person: its rows carry random marks, and the map
+    from marks to people sits next to it. (With this seed p002's findings call for a doctor, so
+    no model is asked for them; p003 is asked.)"""
+    rules, safety_rules = _rules()
+    path = folder / "rec.jsonl"
+    backend = llm.RecordingBackend(Answer(), path)
+    for person in people:
+        generated = generate_person(person, seed=7, scenarios=["illness_onset"])
+        analysis = analyse_person(person, daily.group(generated.observations)[person], rules)
+        events = consent.synthetic([person], date(2026, 1, 5))
+        end = generated.scenarios[0].end
+        advice.advise(analysis, rules, safety_rules, backend, end, consent=events)
+    return path
+
+
+def test_marked_rows_go_by_their_mark_without_the_daily_data(tmp_path):
+    path = recorded(tmp_path, ["p001", "p003"])
+    subjects = llm.subjects_path(path)
+    marks = llm.Subjects(subjects).read()
+    receipt = tmp_path / "r.json"
+    code, out, _ = run(["erase", "p001", path, subjects, "--receipt", receipt])
+    assert code == 0 and "complete: yes" in out
+    assert "rows matched by the person's random mark from 1 subjects map" in out
+
+    assert {json.loads(line)["subject"] for line in path.read_text().splitlines()} == {
+        marks["p003"]
+    }
+    assert llm.Subjects(subjects).read() == {"p003": marks["p003"]}  # the way back is gone
+    assert stat.S_IMODE(subjects.stat().st_mode) == 0o600
+    (recording,) = [
+        f for f in json.loads(receipt.read_text())["files"] if f["kind"] == "model recording"
+    ]
+    assert recording["rows_left_marked_as_someone_elses"] >= 1
+    assert "rows_left_unattributed" not in recording
+    assert marks["p001"] not in receipt.read_text() and marks["p001"] not in out
+
+
+def test_without_the_map_marked_rows_cannot_be_told_apart(tmp_path):
+    path = recorded(tmp_path, ["p001", "p003"])
+    before = path.read_text()
+    code, out, _ = run(["erase", "p001", path, "--receipt", tmp_path / "r.json"])
+    assert code == 1 and "no subjects map among the files" in out
+    assert f"cannot tell whether p001 is in {path}" in out
+    assert "1 recording keeps rows that cannot be shown to be someone else's" in out
+    assert path.read_text() == before  # nothing guessed, nothing removed
+
+
+def test_subjects_needs_record(tmp_path):
+    data, _ = write_cohort([generate_person("p001", seed=7, days=20, scenarios=[])], tmp_path, 7)
+    code, _, err = run(["advise", data, "--subjects", tmp_path / "s.json"])
+    assert code == 2 and "--subjects needs --record" in err
