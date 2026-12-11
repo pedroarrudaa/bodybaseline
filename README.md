@@ -97,7 +97,7 @@ Each finding records:
 
 ```console
 $ bodybaseline findings data/synthetic/demo/daily.csv --evidence
-1 people, 2 findings (rules: bodybaseline/rules/default.toml, version 1)
+1 people, 2 findings (rules: bodybaseline/rules/default.toml, version 2)
 
 p001
   steps_low@2026-02-21  confirmed 2026-02-23
