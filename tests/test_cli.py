@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from bodybaseline.cli import main
@@ -53,8 +54,23 @@ def test_baseline_shows_one_person(tmp_path, capsys):
     args = ["baseline", str(out / "daily.csv"), "--metric", "resting_heart_rate", "--last", "5"]
     assert main(args) == 0
     text = capsys.readouterr().out
-    assert "p001, resting heart rate: last 5 days with data" in text
+    assert "p001, resting heart rate: 5 days with data" in text
     assert "scored" in text and "bpm" in text
+
+
+def test_findings_prints_and_writes_json(tmp_path, capsys):
+    out = tmp_path / "ill"
+    main(["synth", "--people", "1", "--scenario", "illness_onset", "--out", str(out)])
+    capsys.readouterr()
+    report = tmp_path / "findings.json"
+    args = ["findings", str(out / "daily.csv"), "--evidence", "--json", str(report)]
+    assert main(args) == 0
+    text = capsys.readouterr().out
+    assert "1 people" in text and "recovery_strain@" in text and "spreads" in text
+    document = json.loads(report.read_text())
+    assert document["rules"]["version"] == 1
+    (person,) = document["people"]
+    assert person["findings"] and all(f["evidence"] for f in person["findings"])
 
 
 def test_baseline_needs_a_person_when_there_are_several(tmp_path, capsys):

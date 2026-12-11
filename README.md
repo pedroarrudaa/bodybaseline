@@ -68,18 +68,48 @@ For each person, metric and day, the baseline is the median and the median absol
 - **Some days do not feed the baseline.** Implausible readings and the first three days after a time-zone change are left out.
 - **A new device starts a new baseline**, because devices measure differently.
 
+The demo person below has a synthetic illness starting on 2026-02-21 and a device swap in May:
+
 ```console
-$ bodybaseline baseline data/synthetic/demo/daily.csv --metric resting_heart_rate --last 3
-p001, resting heart rate: last 3 days with data
+$ bodybaseline synth --people 1 --scenario illness_onset --scenario device_swap --out data/synthetic/demo
+$ bodybaseline baseline data/synthetic/demo/daily.csv --metric resting_heart_rate --from 2026-02-23 --to 2026-02-25
+p001, resting heart rate: 3 days with data
   day                    value             usual  spreads  status
   2026-02-23            73 bpm            66 bpm     +2.4  scored
   2026-02-24            71 bpm            66 bpm     +1.7  scored
   2026-02-25            74 bpm            66 bpm     +2.7  scored
 ```
 
-(These rows are from the demo person on its synthetic illness days. The command prints the last days of the file.)
-
 Every number is in [bodybaseline/rules/default.toml](bodybaseline/rules/default.toml), and the reasons are in [docs/adr/0001-robust-personal-baselines.md](docs/adr/0001-robust-personal-baselines.md).
+
+## Findings
+
+A finding is a deviation that lasts. A metric has to sit beyond a threshold, in the direction that matters, for several days in a row. That direction is up for resting heart rate, and down for HRV, sleep and steps. One missing day may sit inside the run, but a normal day ends it.
+
+**Patterns across metrics.** When several metrics move together, the evidence is stronger than for one metric alone, so the threshold for a pattern is lower. For example, `recovery_strain` means resting heart rate above and HRV below the usual range on the same days. Findings describe the data. They never name a cause or a condition.
+
+Each finding records:
+- the kind and the metrics;
+- when the run started and ended;
+- when it was confirmed: the first day a product could show it, and the day detection delay is measured from;
+- its strength, in spreads;
+- every data point behind it.
+
+```console
+$ bodybaseline findings data/synthetic/demo/daily.csv --evidence
+1 people, 2 findings (rules: bodybaseline/rules/default.toml, version 1)
+
+p001
+  steps_low@2026-02-21  confirmed 2026-02-23
+    Steps below the usual range on 3 days between 2026-02-21 and 2026-02-23: 2,441 steps on average against a usual 5,690 steps (57 % lower).
+      2026-02-21  steps                       1,636 steps  usual      5,690 steps  -6.1 spreads
+      ...
+  recovery_strain@2026-02-23  confirmed 2026-02-24
+    Resting heart rate above and heart-rate variability below the usual range together on 2 days between 2026-02-23 and 2026-02-24: resting heart rate 72 bpm on average against a usual 66 bpm (6 bpm higher); heart-rate variability 51 ms on average against a usual 79 ms (35 % lower).
+      ...
+```
+
+`--json FILE` writes the same findings, with their evidence, for another system to read. The thresholds, persistence rules and patterns are in the rules file. `--rules FILE` runs with another one.
 
 ## Status
 

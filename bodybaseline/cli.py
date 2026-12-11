@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
 
 from bodybaseline import daily, display, synth
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
+from bodybaseline.findings import analyse, analyse_person
 
 
 def _person(observations: list[daily.Observation], person_id: str | None):
@@ -27,13 +31,57 @@ def _baseline(args: argparse.Namespace) -> int:
     rules = rules_module.load(args.rules)
     person_id, metrics = _person(daily.read(args.file), args.person)
     metric = daily.Metric(args.metric)
-    days = score(metrics.get(metric, {}), metric, rules)[-args.last :]
-    print(f"{person_id}, {metric.label}: last {len(days)} days with data")
+    days = [
+        d
+        for d in score(metrics.get(metric, {}), metric, rules)
+        if (args.start is None or d.day >= args.start) and (args.end is None or d.day <= args.end)
+    ][-args.last :]
+    print(f"{person_id}, {metric.label}: {len(days)} days with data")
     print(f"  {'day':<10}  {'value':>16}  {'usual':>16}  {'spreads':>7}  status")
     for d in days:
         usual = display.value(metric, d.usual) if d.usual is not None else "-"
         z = f"{d.z:+.1f}" if d.z is not None else "-"
         print(f"  {d.day}  {display.value(metric, d.value):>16}  {usual:>16}  {z:>7}  {d.status}")
+    return 0
+
+
+def _findings(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    observations = daily.read(args.file)
+    if args.person is not None:
+        person_id, metrics = _person(observations, args.person)
+        analyses = [analyse_person(person_id, metrics, rules)]
+    else:
+        analyses = analyse(observations, rules)
+    total = sum(len(a.findings) for a in analyses)
+    print(
+        f"{len(analyses)} people, {total} findings (rules: {rules.path}, version {rules.version})"
+    )
+    for analysis in analyses:
+        if not analysis.findings:
+            continue
+        print(f"\n{analysis.person_id}")
+        for finding in analysis.findings:
+            print(f"  {finding.id}  confirmed {finding.confirmed_on}")
+            print(f"    {finding.summary}")
+            if args.evidence:
+                for e in finding.evidence:
+                    value = display.value(e.metric, e.value)
+                    usual = display.value(e.metric, e.usual)
+                    print(
+                        f"      {e.day}  {e.metric.label:<22} {value:>16}"
+                        f"  usual {usual:>16}  {e.z:+.1f} spreads"
+                    )
+    if args.json:
+        document = {
+            "rules": {"path": rules.path, "version": rules.version},
+            "people": [
+                {"person_id": a.person_id, "findings": [f.as_dict() for f in a.findings]}
+                for a in analyses
+            ],
+        }
+        Path(args.json).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+        print(f"\nwrote {args.json}")
     return 0
 
 
@@ -107,16 +155,28 @@ def build_parser() -> argparse.ArgumentParser:
     base.add_argument("file")
     base.add_argument("--person", help="person id (needed when the file has several people)")
     base.add_argument("--metric", choices=[m.value for m in daily.Metric], required=True)
-    base.add_argument("--last", type=int, default=21, help="how many days to show")
+    base.add_argument("--last", type=int, default=21, help="show at most this many days")
+    base.add_argument("--from", dest="start", type=date.fromisoformat, help="first day shown")
+    base.add_argument("--to", dest="end", type=date.fromisoformat, help="last day shown")
     base.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
     base.set_defaults(run=_baseline)
+
+    found = commands.add_parser("findings", help="find lasting deviations, with their evidence")
+    found.add_argument("file")
+    found.add_argument("--person", help="only this person")
+    found.add_argument("--evidence", action="store_true", help="print the data behind each one")
+    found.add_argument("--json", help="also write the findings to this JSON file")
+    found.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    found.set_defaults(run=_findings)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return int(args.run(args))
+        status = int(args.run(args))
+        sys.stdout.flush()  # so a closed pipe is reported here, not at interpreter exit
+        return status
     except BrokenPipeError:
         # The reader went away (for example `| head`): stop quietly, as other tools do.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

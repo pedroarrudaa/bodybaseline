@@ -19,19 +19,52 @@ device_reset = true
 # spread_floor: the smallest spread used, in the metric's unit for linear scales and in log
 #   units (about a relative change) for log scales. It stops a very steady person from being
 #   flagged for a change too small to matter.
+# concern: the direction that counts as a deviation ("high" or "low").
+# threshold: how many spreads from the usual level a day must be, in the concern direction.
+# min_days: deviating days in a row before a finding is raised.
+# max_gap_days: days without a score (missing, artefact) allowed inside a run. A scored day
+#   inside the usual range always ends the run.
 
 [metrics.resting_heart_rate]
 scale = "linear"
 spread_floor = 1.0
+concern = "high"
+threshold = 2.0
+min_days = 3
+max_gap_days = 1
 
 [metrics.hrv_rmssd]
 scale = "log"
 spread_floor = 0.05
+concern = "low"
+threshold = 2.0
+min_days = 3
+max_gap_days = 1
 
 [metrics.sleep_duration]
 scale = "linear"
 spread_floor = 15.0
+concern = "low"
+threshold = 1.5
+min_days = 4
+max_gap_days = 1
 
 [metrics.steps]
 scale = "log"
 spread_floor = 0.08
+concern = "low"
+threshold = 2.0
+min_days = 3
+max_gap_days = 1
+
+# Patterns: every listed metric deviates in its concern direction, by at least `threshold`
+# spreads, on the same day. Agreement between metrics is stronger evidence than one metric, so
+# the threshold is lower than for a single metric.
+
+[[patterns]]
+kind = "recovery_strain"
+description = "resting heart rate above and heart-rate variability below the usual range together"
+metrics = ["resting_heart_rate", "hrv_rmssd"]
+threshold = 1.5
+min_days = 2
+max_gap_days = 1

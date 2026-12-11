@@ -15,7 +15,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
 - [x] **Personal baselines.**
   - A rolling, robust estimate of each metric's usual level and spread (median and median absolute deviation), with a minimum history before it is trusted.
   - Days marked as artefacts (gaps, travel, the first days on a new device) do not feed the baseline. A device swap starts a new baseline.
-- [ ] **Findings.**
+- [x] **Findings.**
   - Deviations measured in robust units, a persistence rule (how many days in a row), and patterns across metrics.
   - Each finding: kind, metrics, start, duration, strength and the data points behind it.
   - Thresholds live in a TOML rules file, not in code.
