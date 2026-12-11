@@ -11,5 +11,6 @@ dist/
 *.whl
 *.tar.gz
 .env
-# Real health data never enters the repository.
-data/private/
+# Real health data never enters the repository, and generated data is rebuilt from
+# its command.
+data/

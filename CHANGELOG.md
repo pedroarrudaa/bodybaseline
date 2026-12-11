@@ -8,3 +8,4 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 - Calls to Claude through the API or the Claude Code CLI, with record and replay for offline tests and demos.
 - Daily metrics model (sleep duration, resting heart rate, HRV as RMSSD, steps) with source, device and time zone; CSV and JSON reading and writing that keeps missing days missing and checks units. `bodybaseline check` summarises a file.
+- Seeded synthetic people with their own levels, weekly rhythm, carried-over noise, drift and missing nights, and six scenarios with known start and end (sleep debt, training overload, illness onset, travel, device swap, data gap). `bodybaseline synth` writes the data and the truth side by side.

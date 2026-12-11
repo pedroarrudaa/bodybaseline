@@ -45,6 +45,19 @@ anna,2026-02-01,sleep_duration,442,min,manual,watch-1,Europe/Berlin
 
 `bodybaseline check FILE` reads a file and prints, per person and metric, the days present, missing and implausible, and the number of devices.
 
+## Synthetic people
+
+Everything is measured on synthetic people, because only then is the truth known. Each person has their own usual levels, a weekly rhythm, noise that carries over from one day to the next, a slow drift, and missing nights. Scenarios are injected with a known start and end:
+
+- **Real changes, which should be found:** accumulated sleep debt, training overload, and the start of an illness.
+- **Artefacts, which should not raise a finding:** travel across time zones, a device swap with a measurement offset, and days without data.
+
+```bash
+bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/cohort
+```
+
+This writes `daily.csv` and `truth.json` side by side. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](docs/synthetic-people.md).
+
 ## Status
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).

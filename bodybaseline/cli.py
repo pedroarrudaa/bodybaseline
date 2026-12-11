@@ -3,10 +3,30 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 
-from bodybaseline import daily
+from bodybaseline import daily, synth
+
+
+def _synth(args: argparse.Namespace) -> int:
+    if args.scenario is not None:
+        people = [
+            synth.generate_person(f"p{i:03d}", args.seed, args.days, scenarios=args.scenario)
+            for i in range(1, args.people + 1)
+        ]
+    else:
+        people = synth.generate_cohort(args.people, args.seed, args.days)
+    data_path, truth_path = synth.write_cohort(people, args.out, args.seed)
+    values = sum(len(p.observations) for p in people)
+    print(f"{len(people)} synthetic people, {args.days} days, seed {args.seed}: {values} values")
+    for kind in synth.KINDS:
+        count = synth.summary(people)[kind]
+        role = "should be found" if kind in synth.EXPECTED else "should not raise a finding"
+        print(f"  {kind:<18} {count:>4}  ({role})")
+    print(f"wrote {data_path} and {truth_path}")
+    return 0
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -42,6 +62,19 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("check", help="read a daily metrics file and summarise it")
     check.add_argument("file", help="a .csv or .json file of daily metrics")
     check.set_defaults(run=_check)
+
+    gen = commands.add_parser("synth", help="generate synthetic people with known scenarios")
+    gen.add_argument("--people", type=int, default=50)
+    gen.add_argument("--days", type=int, default=180)
+    gen.add_argument("--seed", type=int, default=7)
+    gen.add_argument(
+        "--scenario",
+        action="append",
+        choices=synth.KINDS,
+        help="give every person this scenario (repeat for several); default: drawn at random",
+    )
+    gen.add_argument("--out", required=True, help="directory for daily.csv and truth.json")
+    gen.set_defaults(run=_synth)
     return parser
 
 
@@ -49,6 +82,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.run(args))
+    except BrokenPipeError:
+        # The reader went away (for example `| head`): stop quietly, as other tools do.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
     except (daily.DataError, OSError) as exc:
         print(f"bodybaseline: {exc}", file=sys.stderr)
         return 2

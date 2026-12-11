@@ -8,7 +8,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
 - [x] **Daily metrics model.**
   - One record per person, day and metric (sleep duration, resting heart rate, heart-rate variability, steps), with source, device and local time zone.
   - Read and write CSV and JSON. Missing days stay missing; they are never filled with zeros.
-- [ ] **Synthetic people.**
+- [x] **Synthetic people.**
   - A seeded generator: each person has their own usual levels, a weekly rhythm and day-to-day noise.
   - Scenarios injected with known start and end: accumulated sleep debt, training overload (resting heart rate up, heart-rate variability down), the start of an illness, travel across time zones, a device swap with a measurement offset, runs of missing days.
   - The truth for each person is written next to their data as JSON.
