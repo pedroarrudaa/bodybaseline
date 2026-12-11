@@ -10,7 +10,7 @@ Health values appear in what a command is asked to produce. That is the point of
 
 | Output | Health values | What is in it |
 |---|---|---|
-| A daily data file (CSV or JSON), read by every command and written by `fetch` | yes | person id, day, metric, value, unit, source, device, time zone |
+| A daily data file (CSV or JSON), read by every command and written by `fetch` and `update` | yes | person id, day, metric, value, unit, source, device, time zone |
 | `baseline`, printed | yes | one metric day by day: value, usual level, spreads from usual |
 | `findings`, printed or `--json` | yes | each finding with its summary; with `--evidence` or `--json`, the daily values behind it |
 | `advise`, printed or `--json` | yes | the advice, the findings it used with their evidence, the sentences the checks removed and why |
@@ -21,6 +21,7 @@ Health values appear in what a command is asked to produce. That is the point of
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
+| `update`, printed and `--json` | no | the person id, the period, counts of rows added, changed and removed, the days whose result changed, finding and red-flag ids, and the advice path |
 | `prune`, printed, and its receipt | no | the number of days kept and the first day kept, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `synth`, `demo`, `eval`, `advice-eval` | synthetic only | `eval` and `advice-eval` need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
 

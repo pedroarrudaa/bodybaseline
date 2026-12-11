@@ -36,7 +36,8 @@ class Shown:
     prompt: str = ""
 
 
-def _shown(result: Advice) -> Shown:
+def shown_of(result: Advice) -> Shown:
+    """What a person is shown with this advice: its path, and the prompt when a model is asked."""
     return Shown(MODEL, result.prompt) if result.kind == FALLBACK else Shown(result.kind)
 
 
@@ -49,7 +50,7 @@ def shown(
 ) -> Shown:
     """What the person would be shown on `day`, from these observations alone."""
     analysis = analyse_person(person_id, daily.group(observations)[person_id], rules)
-    return _shown(advise(analysis, rules, safety_rules, None, day))
+    return shown_of(advise(analysis, rules, safety_rules, None, day))
 
 
 @dataclass
@@ -111,7 +112,9 @@ def compare(
         first, last = min(o.day for o in rows), max(o.day for o in rows)
         every = [first + timedelta(i) for i in range((last - first).days + 1)]
         full_analysis = analyse_person(person_id, daily.group(rows)[person_id], rules)
-        full = {day: _shown(advise(full_analysis, rules, safety_rules, None, day)) for day in every}
+        full = {
+            day: shown_of(advise(full_analysis, rules, safety_rules, None, day)) for day in every
+        }
         for kept in results:
             days = [d for d in every if (d - first).days + 1 > kept.keep_days]
             kept.people += bool(days)

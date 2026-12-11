@@ -244,15 +244,19 @@ def _format(value: float) -> str:
     return str(int(rounded)) if rounded.is_integer() else repr(rounded)
 
 
+def csv_row(obs: Observation) -> list[str]:
+    """One observation as a CSV row in the order of FIELDS, its value rounded as files keep it."""
+    record = obs.as_dict()
+    record["value"] = _format(obs.value)
+    return [record[name] for name in FIELDS]
+
+
 def write_csv(observations: Iterable[Observation], path: str | Path) -> None:
     rows = _checked(_numbered(observations, path))
     with Path(path).open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)
-        for obs in rows:
-            record = obs.as_dict()
-            record["value"] = _format(obs.value)
-            writer.writerow([record[name] for name in FIELDS])
+        writer.writerows(csv_row(obs) for obs in rows)
 
 
 def write_json(observations: Iterable[Observation], path: str | Path) -> None:

@@ -27,6 +27,7 @@ from bodybaseline import (
     retention_eval,
     safety,
     synth,
+    update,
 )
 from bodybaseline import rules as rules_module
 from bodybaseline.baseline import score
@@ -531,6 +532,69 @@ def _erase(args: argparse.Namespace) -> int:
     return 0 if done.complete else 1
 
 
+ADVICE_NOW = {
+    update.UNCHANGED: "unchanged; the last advice still stands",
+    update.NO_DATA: "none; no data is left for this person",
+    "model": "a model is needed again; what it would see changed",
+    "escalation": "now the escalation message",
+    "no recent finding": "now the message for no recent finding",
+}
+
+
+def _listed(ids: list[str], word: str) -> str:
+    return f"{len(ids)} {word} ({', '.join(ids)})" if ids else f"none {word}"
+
+
+def _update(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    new = daily.read(args.new)
+    done = update.apply(
+        args.file,
+        new,
+        args.start,
+        args.end,
+        rules,
+        safety_rules,
+        person_id=args.person,
+        dry_run=args.dry_run,
+    )
+    print(
+        f"{done.person_id}, {done.start} to {done.end}: {done.added} rows added, "
+        f"{done.changed} changed, {done.removed} removed, {done.same} the same"
+    )
+    if done.days:
+        parts = [
+            f"{metric.label} {len(days)}"
+            + (f" ({days[0]} to {days[-1]})" if len(days) > 1 else f" ({days[0]})")
+            for metric, days in done.days.items()
+        ]
+        print(f"days with another result: {'; '.join(parts)}")
+    else:
+        print("days with another result: none")
+    print(
+        f"findings: {_listed(done.new_findings, 'new')}; "
+        f"{_listed(done.changed_findings, 'changed')}; "
+        f"{_listed(done.gone_findings, 'no longer found')}"
+    )
+    print(
+        f"red flags: {_listed(done.new_flags, 'new')}; "
+        f"{_listed(done.gone_flags, 'no longer found')}"
+    )
+    print(f"advice: {ADVICE_NOW[done.advice]}")
+    if args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(done.as_dict(), indent=1) + "\n"
+        Path(args.json).write_text(text, encoding="utf-8")
+    if args.dry_run:
+        print(f"dry run: {args.file} was not changed")
+    elif not done.data_changed:
+        print(f"nothing changed; {args.file} was not written")
+    else:
+        print(f"wrote {args.file}")
+    return 0
+
+
 def _table(rows: list[tuple[str, Path, str]]) -> None:
     kinds = max((len(kind) for kind, _, _ in rows), default=0)
     width = max((len(str(path)) for _, path, _ in rows), default=0)
@@ -641,6 +705,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--safety", help="safety rules used to match recorded prompts; default: shipped"
     )
     wipe.set_defaults(run=_erase)
+
+    merge = commands.add_parser(
+        "update",
+        help="put new rows for one person and period into a daily file, and show what changed",
+    )
+    merge.add_argument("file", help="the daily file to update (.csv or .json)")
+    merge.add_argument(
+        "--new", required=True, help="the rows fetched for the period, in the daily format"
+    )
+    merge.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    merge.add_argument("--to", dest="end", type=date.fromisoformat, required=True)
+    merge.add_argument("--person", help="person id; default: the one person in the new rows")
+    merge.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    merge.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    merge.add_argument("--json", help="also write what changed to this JSON file")
+    merge.add_argument(
+        "--dry-run", action="store_true", help="show what would change, and write nothing"
+    )
+    merge.set_defaults(run=_update)
 
     trim = commands.add_parser(
         "prune",

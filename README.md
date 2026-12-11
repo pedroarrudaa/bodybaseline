@@ -124,6 +124,35 @@ What the run showed:
 - **Time zones.** None of the 40 sleep rows has a UTC offset, so every day used `--timezone`.
 - **Findings.** None. The seed draws each day's values independently, so there is no lasting change to find. This run checks the connection and the data mapping; detection is measured on the synthetic people below.
 
+## Live updates
+
+Wearable data arrives late and is revised: a night syncs two days later, a provider recomputes a value. `bodybaseline update` takes the rows a fetch returned for one person and one period, makes that period of the person's file hold exactly those rows, and says what it changed.
+
+```bash
+bodybaseline demo --no-open && cd bodybaseline-demo
+awk -F, 'NR == 1 || $2 <= "2026-02-22"' daily.csv > held.csv  # what a product has on 22 February
+awk -F, 'NR == 1 || ($2 >= "2026-02-19" && $2 <= "2026-02-25")' daily.csv > new.csv  # the next fetch
+bodybaseline update held.csv --new new.csv --from 2026-02-19 --to 2026-02-25
+```
+
+```console
+p001, 2026-02-19 to 2026-02-25: 12 rows added, 0 changed, 0 removed, 15 the same
+days with another result: heart-rate variability 3 (2026-02-23 to 2026-02-25); resting heart rate 3 (2026-02-23 to 2026-02-25); sleep duration 3 (2026-02-23 to 2026-02-25); steps 3 (2026-02-23 to 2026-02-25)
+findings: 2 new (recovery_strain@2026-02-23, steps_low@2026-02-21); none changed; none no longer found
+red flags: none new; none no longer found
+advice: a model is needed again; what it would see changed
+wrote held.csv
+```
+
+The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.12 s. Run again with the same rows, it ends with `advice: unchanged; the last advice still stands` and `nothing changed; held.csv was not written`.
+
+- **The period is replaced.** New values are added and values that differ replace the old ones. Values gone at the source are removed here too, so a value deleted upstream does not stay. Other people's rows, and the person's rows outside the period, stay byte for byte.
+- **Nothing half done.** New rows outside the period or for another person stop the command before anything changes. The new file is read back and checked before it takes the old one's place, and it keeps the old one's permissions. With nothing changed, the file is not written at all.
+- **The whole person is computed again,** and the result before is compared with the result after. That gives exactly what changed, with no rule about how far a new value reaches: a value moves its own day and the baselines of the days after it, and a finding can grow, shrink, appear or go. A test checks that a new value never moves an earlier day.
+- **A model only when needed.** The prompt holds the findings and not the date, so while the findings a model would see stay the same, its last answer still stands. `advice` says which case it is: unchanged, a model is needed again, or now a fixed message (escalation, or no recent finding).
+- **What it prints and `--json` writes:** counts of rows, the days whose result changed, finding and red-flag ids, and the advice path. Never a value.
+- **From code:** `update.apply(path, rows, start, end, rules, safety_rules)` returns the same changes; `changes.model_needed` says whether to call `advise` with a model.
+
 ## Use it from your code
 
 bodybaseline is a Python library; the commands are a thin layer over it. A product calls it for one person and one day, and gets back plain data: what to show the person, and the evidence behind it. The product decides how it looks.
@@ -484,7 +513,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates come next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates have started: `update` brings one person's file up to date and says what changed. Measuring it on data that arrives day by day, and receiving notifications from Open Wearables, come next.
 
 ## Development
 
