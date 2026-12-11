@@ -92,6 +92,49 @@ What the run showed:
 - **Time zones.** None of the 40 sleep rows has a UTC offset, so every day used `--timezone`.
 - **Findings.** None. The seed draws each day's values independently, so there is no lasting change to find. This run checks the connection and the data mapping; detection is measured on the synthetic people below.
 
+## Use it from your code
+
+bodybaseline is a Python library; the commands are a thin layer over it. A product calls it for one person and one day, and gets back plain data: what to show the person, and the evidence behind it. The product decides how it looks.
+
+```python
+from datetime import date
+
+from bodybaseline import advice, daily, llm, rules, safety
+from bodybaseline.findings import analyse
+
+observations = daily.read("data/synthetic/demo/daily.csv")  # or your own daily.Observation list
+thresholds, safety_rules = rules.load(), safety.load()  # the shipped files, or your own paths
+(person,) = analyse(observations, thresholds)  # one analysis per person in the data
+
+backend = llm.ReplayBackend("recordings/advice-demo.jsonl")  # llm.AnthropicBackend() for live calls
+result = advice.advise(person, thresholds, safety_rules, backend, as_of=date(2026, 2, 25))
+
+payload = result.as_dict()  # plain data, ready for json.dumps: what to show and why
+print(payload["kind"])
+for sentence in payload["sentences"]:
+    print(sentence["finding_ids"], sentence["text"])
+```
+
+The data is the demo person from [Synthetic people](#synthetic-people), and the answer is the recorded one, so this runs offline. It prints `advice`, then four sentences, each with the findings it relies on, such as `['steps_low@2026-02-21'] Your steps were below your usual range on 3 days between 2026-02-21 and 2026-02-23, ...`.
+
+- **Input.** `daily.read` reads the [daily format](#daily-data). A product with its own store builds `daily.Observation` objects instead; one from Open Wearables can use `bodybaseline fetch`.
+- **Rules.** The thresholds and the safety rules are files, and `load` takes your own path. The shipped safety file holds placeholders, to be replaced by one a health professional owns.
+- **Model.** `llm.AnthropicBackend()` calls Claude through the API, `llm.ClaudeCliBackend()` through `claude -p`, and `llm.ReplayBackend(path)` replays recorded answers. With `None`, no model is called: escalation and "no recent finding" work the same, and any other case gets the fallback.
+
+What `result.as_dict()` holds:
+
+| Field | What it holds |
+|---|---|
+| `kind` | What to show. `escalation`: a red flag, so show `text`, the fixed message from the safety file. `no_findings`: nothing lasting changed recently; `text` says so. `advice`: show `sentences`. `fallback`: no model, a failed call, or an answer the checks rejected; `text` is the fixed fallback message with the plain finding summaries. |
+| `text` | The whole message as one text, for every kind. |
+| `sentences` | For `advice`: each sentence with the ids of the findings it relies on, so the product can link them. |
+| `findings` | The findings behind this answer, from the lookback window of the safety file: `id`, `kind`, `metrics`, `direction`, `start`, `end`, `confirmed_on`, `days`, `strength`, a `summary`, and every data point in `evidence` (`day`, `metric`, `value`, `unit`, `usual` and the distance in `spreads`). |
+| `red_flags` | For `escalation`: each rule met, with its days, its values and the source of the rule. |
+| `dropped`, `violations`, `note` | What the checks removed and why, for an audit log, not for the person. |
+| `model`, `input_tokens`, `output_tokens`, `seconds` | The model call, if any, and its size and time. |
+
+`person_id` and `as_of` say whose answer it is and for which day. `analyse` also returns every scored day (`person.scored`), for products that draw their own charts.
+
 ## Synthetic people
 
 Everything is measured on synthetic people, because only then is the truth known. Each person has their own usual levels, a weekly rhythm, noise that carries over from one day to the next, a slow drift, and missing nights. Scenarios are injected with a known start and end:
@@ -318,7 +361,7 @@ bodybaseline report data/synthetic/demo/daily.csv --truth data/synthetic/demo/tr
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. Next is privacy: consent, erasure, no health values in logs, and retention.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. Next is making it easy for a product team to try: a report that shows what the engine decided and why, and a one-command demo. Privacy comes after that.
 
 ## Development
 
