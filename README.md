@@ -153,6 +153,35 @@ The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.12 s. Run
 - **What it prints and `--json` writes:** counts of rows, the days whose result changed, finding and red-flag ids, and the advice path. Never a value.
 - **From code:** `update.apply(path, rows, start, end, rules, safety_rules)` returns the same changes; `changes.model_needed` says whether to call `advise` with a model.
 
+### Measured on data that arrives day by day
+
+`bodybaseline live-eval` gives each synthetic person one update a day, each fetching the last 7 days, until every value has arrived in its final form. The same people run twice: once with every value on its own day, and once with 20% of values 1 to 4 days late and 5% first arriving with a provisional value within 15% of the final one, revised 1 to 2 days later. These shares are assumptions of the eval, not measured on real devices.
+
+```bash
+bodybaseline live-eval data/synthetic/test --out docs/results/live-2026-12-11.md --json docs/results/live-2026-12-11.json
+```
+
+The run: 2026-12-11, 200 synthetic people of 180 days each (generator version 1, seed 7), on an Apple M4 Pro with Python 3.12.2, in 331 s.
+
+| | on time | late and revised |
+|---|---:|---:|
+| updates | 36,000 | 36,456 |
+| model calls on every update with new rows, while a model is needed | 3,665 (3.05 per person-month) | 3,533 (2.94 per person-month) |
+| model calls only when the prompt changed | 992 (0.83 per person-month) | 935 (0.78 per person-month) |
+| model calls saved | 72.9% | 73.5% |
+| findings that appeared, moved, taken back later | 316, 0, 0 | 333, 7, 17 |
+| red flags that appeared, moved, taken back later | 6, 0, 0 | 7, 1, 1 |
+| end state equal to computing everything at once | 200 of 200 | 200 of 200 |
+| time per update, median and 95th percentile | 4.3 ms, 9.1 ms | 4.3 ms, 9.1 ms |
+
+- **Most model calls are not needed.** Asking a model again on every update that brings new rows, while the person has a recent finding, makes 3,665 calls with data on time; in 992 of them the prompt had changed. While the findings a model would see stay the same, its last answer still stands.
+- **The end state is right.** After the last late or revised value, every person's data, findings, red flags and advice equal computing everything at once from the final data.
+- **Late data shows things that later change.** A finding or red flag is named by its kind and first day. With late and revised values, 7 findings and 1 red flag moved to another first day, and 17 findings and 1 red flag were shown and later taken back. On time, none: a value never changes an earlier day. A product that shows findings as they come should say that a recent one can still change.
+- **Red-flag cohort.** On 20 synthetic people with red-flag scenarios, with late and revised values: 40 red flags appeared, as on time; 7 moved to another first day and none was taken back; 20 of 20 ended equal; 34 s.
+- **Limits.** The shares of late and revised values are assumptions. How much later an escalation comes when its data comes late is not measured; it cannot come before its data. Days of one person are not independent, so no interval is given.
+
+Full reports: [the test cohort](docs/results/live-2026-12-11.md) and [the red-flag cohort](docs/results/live-redflags-2026-12-11.md).
+
 ## Use it from your code
 
 bodybaseline is a Python library; the commands are a thin layer over it. A product calls it for one person and one day, and gets back plain data: what to show the person, and the evidence behind it. The product decides how it looks.
@@ -513,7 +542,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
 Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates have started: `update` brings one person's file up to date and says what changed. Measuring it on data that arrives day by day, and receiving notifications from Open Wearables, come next.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates have started: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. Receiving notifications from Open Wearables comes next.
 
 ## Development
 

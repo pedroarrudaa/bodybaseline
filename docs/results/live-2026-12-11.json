@@ -1,0 +1,62 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline live-eval data/synthetic/test --out docs/results/live-2026-12-11.md --json docs/results/live-2026-12-11.json",
+  "data": "200 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "safety rules": "bodybaseline/rules/safety.toml, version 1",
+  "updates": "one a day per person, each fetching the last 7 days",
+  "seed": 1,
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2"
+ },
+ "runs": [
+  {
+   "name": "on time",
+   "arrivals": "every value on its own day, final",
+   "people": 200,
+   "person_months": 1200.0,
+   "updates": 36000,
+   "updates_that_changed_rows": 35635,
+   "model_calls_when_the_prompt_changed": 992,
+   "model_calls_on_every_update_with_new_rows": 3665,
+   "calls_saved": 0.7293,
+   "findings": {
+    "appeared": 316,
+    "moved": 0,
+    "taken_back": 0
+   },
+   "red_flags": {
+    "appeared": 6,
+    "moved": 0,
+    "taken_back": 0
+   },
+   "end_state_equal_to_computing_at_once": 200,
+   "update_ms_median": 4.3,
+   "update_ms_p95": 9.08
+  },
+  {
+   "name": "late and revised",
+   "arrivals": "20% of values 1 to 4 days late; 5% first with a provisional value within 15%, revised 1 to 2 days later",
+   "people": 200,
+   "person_months": 1200.0,
+   "updates": 36456,
+   "updates_that_changed_rows": 35933,
+   "model_calls_when_the_prompt_changed": 935,
+   "model_calls_on_every_update_with_new_rows": 3533,
+   "calls_saved": 0.7354,
+   "findings": {
+    "appeared": 333,
+    "moved": 7,
+    "taken_back": 17
+   },
+   "red_flags": {
+    "appeared": 7,
+    "moved": 1,
+    "taken_back": 1
+   },
+   "end_state_equal_to_computing_at_once": 200,
+   "update_ms_median": 4.34,
+   "update_ms_p95": 9.08
+  }
+ ]
+}

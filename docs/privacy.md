@@ -23,7 +23,7 @@ Health values appear in what a command is asked to produce. That is the point of
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
 | `update`, printed and `--json` | no | the person id, the period, counts of rows added, changed and removed, the days whose result changed, finding and red-flag ids, and the advice path |
 | `prune`, printed, and its receipt | no | the number of days kept and the first day kept, the files, what was removed and left in each, and a SHA-256 of each file before and after |
-| `synth`, `demo`, `eval`, `advice-eval` | synthetic only | `eval` and `advice-eval` need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
+| `synth`, `demo`, `eval`, `advice-eval`, `retention-eval`, `live-eval` | synthetic only | the four evals need a truth file, which only `synth` writes; `synth` also writes a consent marked synthetic for each person |
 
 ## Where they never appear
 

@@ -43,6 +43,6 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [x] A retention limit, and how many days the advice needs, measured.
 - [ ] **Live updates.** Receive new-data notifications, bring the person's data up to date, say which days and findings changed, and ask a model again only when what it would see changed. Computing the whole person again takes milliseconds, so the saving is sought in model calls, not in computing fewer days.
   - [x] `update`: new rows for one person and period, merged, with what they changed.
-  - [ ] Measured on synthetic people whose data arrives day by day, late and revised: model calls needed, and the end state against computing everything at once.
+  - [x] Measured on synthetic people whose data arrives day by day, late and revised: model calls needed, and the end state against computing everything at once.
   - [ ] Notifications from Open Wearables: signature checked, then fetch and update.
 - [ ] **Packaging.** PyPI-ready metadata, a user guide and a release workflow on version tags.
