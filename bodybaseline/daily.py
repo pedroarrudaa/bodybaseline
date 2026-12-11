@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -125,12 +126,22 @@ def _metric(name: object) -> Metric:
         raise ValueError(f"unknown metric {name!r}; known metrics: {known}") from None
 
 
+FIXED_OFFSET = re.compile(r"UTC[+-](?:0\d|1[0-4]):[0-5]\d")
+
+
 @cache
 def _check_timezone(name: str) -> None:
+    """An IANA name, or a fixed offset such as UTC+02:00 when a source gives only the offset.
+    Baselines only compare time zones from one day to the next, so either form works."""
+    if FIXED_OFFSET.fullmatch(name):
+        return
     try:
         ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
-        message = f"unknown time zone {name!r}; use an IANA name such as Europe/Berlin"
+        message = (
+            f"unknown time zone {name!r}; use an IANA name such as Europe/Berlin, "
+            "or a fixed offset such as UTC+02:00"
+        )
         raise ValueError(message) from None
 
 

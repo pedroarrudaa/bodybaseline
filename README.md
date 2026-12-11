@@ -41,6 +41,7 @@ anna,2026-02-01,sleep_duration,442,min,manual,watch-1,Europe/Berlin
 - A day without a measurement has no row, or an empty value. It is never read as zero.
 - The unit is checked on every row, so sleep in hours instead of minutes is rejected with the line number.
 - `device` and `timezone` matter later: a new device and a trip across time zones change the readings without any change in the person.
+- `timezone` is an IANA name such as `Europe/Berlin`, or a fixed offset such as `UTC+02:00` when a source gives only the offset.
 - A reading outside the physically possible range (a resting heart rate of 0 from a watch off the wrist) is kept in the file and left out of the baseline.
 
 `bodybaseline check FILE` reads a file and prints, per person and metric, the days present, missing and implausible, and the number of devices.

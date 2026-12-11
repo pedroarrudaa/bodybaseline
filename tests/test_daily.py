@@ -105,6 +105,8 @@ def test_wrong_json_schema(tmp_path):
         ({"value": float("nan")}, "finite"),
         ({"value": -1}, "finite"),
         ({"timezone": "Mars/Base"}, "unknown time zone"),
+        ({"timezone": "UTC+25:00"}, "unknown time zone"),
+        ({"timezone": "+02:00"}, "unknown time zone"),
         ({"device": ""}, "device is empty"),
     ],
 )
@@ -120,6 +122,11 @@ def test_invalid_observation(change, message):
             timezone=fields.pop("timezone", "UTC"),
             **fields,
         )
+
+
+@pytest.mark.parametrize("zone", ["UTC+02:00", "UTC-05:30", "UTC+14:00", "Europe/Berlin"])
+def test_a_fixed_offset_is_a_time_zone(zone):
+    assert obs(1, timezone=zone).timezone == zone
 
 
 def test_plausible():

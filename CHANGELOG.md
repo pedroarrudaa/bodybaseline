@@ -38,4 +38,5 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - The advice prompt no longer contains the date, and it says whether each finding is ongoing or has ended. The prompt now stays the same while the findings do not change, so an answer can be reused.
 - In the number check, an ISO date counts as one token. Before, a date such as 2026-04-09 made a loose "9" look supported.
 - `claude -p` runs on `claude-opus-5` by default, since the CLI does not accept the 5.5 id. A replay with no model given uses the only model in the recording.
+- A time zone can be a fixed offset such as `UTC+02:00`, for sources that give only the offset.
 - Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.
