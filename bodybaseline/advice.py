@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from bodybaseline.baseline import ScoredDay
+from bodybaseline.daily import Metric
 from bodybaseline.findings import Analysis, Finding, find
 from bodybaseline.llm import Backend, BackendError
 from bodybaseline.rules import Rules
@@ -55,7 +57,8 @@ SCHEMA: dict[str, Any] = {
 SYSTEM = """\
 You write a few sentences of everyday advice for one person about lasting changes in their own \
 wearable data. The changes, called findings, were computed by deterministic code from the \
-person's data; each has an id. This is not a medical product. Code checks your answer before \
+person's data; each has an id and says whether it is still ongoing or has ended. This is not \
+a medical product. Code checks your answer before \
 anyone reads it: a sentence that breaks a rule below is removed, and some breaks replace the \
 whole answer with a fixed message.
 
@@ -125,6 +128,7 @@ class Advice:
     input_tokens: int = 0
     output_tokens: int = 0
     seconds: float = 0.0
+    prompt: str = field(default="", repr=False)
 
     @property
     def model_called(self) -> bool:
@@ -164,17 +168,35 @@ def system_prompt(safety_rules: SafetyRules) -> str:
     return SYSTEM.format(max_sentences=safety_rules.max_sentences)
 
 
-def _header(as_of: date, lookback_days: int) -> str:
-    return f"Date of this advice: {as_of}. Findings present in the {lookback_days} days before it:"
+def _header(lookback_days: int) -> str:
+    return f"Findings present in the last {lookback_days} days:"
 
 
-def user_prompt(findings: Sequence[Finding], as_of: date, lookback_days: int) -> str:
-    """The findings as the model sees them: id, metrics and summary, nothing about the person."""
+def ongoing(finding: Finding, scored: dict[Metric, list[ScoredDay]], as_of: date) -> bool:
+    """Whether a finding may still be going on: no later day, up to `as_of`, has a score for
+    every one of its metrics. Such a day would have extended the finding if it still deviated."""
+    later = [
+        {d.day for d in scored.get(m, []) if d.z is not None and finding.end < d.day <= as_of}
+        for m in finding.metrics
+    ]
+    return not set.intersection(*later)
+
+
+def user_prompt(findings: Sequence[Finding], still: Collection[str], lookback_days: int) -> str:
+    """The findings as the model sees them: id, metrics, status and summary, nothing about the
+    person. `still` holds the ids of the ongoing findings. The date itself is left out, so the
+    prompt stays the same, and a recorded or cached answer can be reused, for as long as the
+    findings do not change."""
     facts = [
-        {"id": f.id, "metrics": [m.value for m in f.metrics], "summary": f.summary}
+        {
+            "id": f.id,
+            "metrics": [m.value for m in f.metrics],
+            "status": "ongoing" if f.id in still else "ended",
+            "summary": f.summary,
+        }
         for f in findings
     ]
-    return f"{_header(as_of, lookback_days)}\n{json.dumps(facts, indent=1)}"
+    return f"{_header(lookback_days)}\n{json.dumps(facts, indent=1)}"
 
 
 def _parse(text: str) -> list[tuple[str, tuple[str, ...]]] | None:
@@ -214,9 +236,7 @@ def _unsupported(text: str, ids: tuple[str, ...], known: dict[str, Finding], giv
     return ""
 
 
-def check(
-    answer: str, findings: Sequence[Finding], safety_rules: SafetyRules, as_of: date
-) -> Checked:
+def check(answer: str, findings: Sequence[Finding], safety_rules: SafetyRules) -> Checked:
     """Check a model's answer against the findings it was given and the safety rules.
 
     Forbidden content anywhere replaces the whole answer. Otherwise a sentence is removed when it
@@ -234,7 +254,7 @@ def check(
         return Checked((), dropped, violations, f"forbidden content ({categories})")
 
     known = {f.id: f for f in findings}
-    given = _header(as_of, safety_rules.lookback_days)
+    given = _header(safety_rules.lookback_days)
     kept: list[Sentence] = []
     removed: list[Dropped] = []
     for text, ids in parsed:
@@ -277,10 +297,11 @@ def advise(
         text = safety_rules.no_findings.replace("{days}", str(safety_rules.lookback_days))
         return Advice(**base, kind=NO_FINDINGS, text=text)
     fallback = _fallback_text(safety_rules, recent)
+    still = {f.id for f in recent if ongoing(f, scored, as_of)}
+    base["prompt"] = prompt = user_prompt(recent, still, safety_rules.lookback_days)
     if backend is None:
         return Advice(**base, kind=FALLBACK, text=fallback, note="no model was configured")
 
-    prompt = user_prompt(recent, as_of, safety_rules.lookback_days)
     try:
         completion = backend.complete(system_prompt(safety_rules), prompt, SCHEMA)
     except BackendError as exc:
@@ -292,7 +313,7 @@ def advise(
         "output_tokens": completion.output_tokens,
         "seconds": completion.seconds,
     }
-    checked = check(completion.text, recent, safety_rules, as_of)
+    checked = check(completion.text, recent, safety_rules)
     if checked.problem:
         return Advice(
             **base,

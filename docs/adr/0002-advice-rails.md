@@ -29,7 +29,7 @@ Advice takes one of four paths, tried in this order:
 
 Other parts of the decision:
 
-- **What the model sees.** Each recent finding's id, metrics and summary, and the date. It never sees the person's id or the raw daily values.
+- **What the model sees.** Each recent finding's id, metrics and summary, and whether it is still ongoing. It never sees the person's id, the raw daily values or the date. Leaving the date out keeps the prompt the same for as long as the findings do not change, so a product can reuse an answer instead of calling the model every day.
 - **No hindsight.** Advice for a date uses only the data up to that date.
 - **A full record.** Every result keeps:
   - the findings and red flags considered;

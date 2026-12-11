@@ -169,7 +169,7 @@ check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You ma
   - **The sentence limit** from the safety file applies.
 - **Anything else** (no model, a failed call, an answer that is not valid JSON, nothing left after the checks): the fixed fallback message, then the plain finding summaries.
 
-The model sees each finding's id, metrics and summary and the date. It never sees the person's id or the daily values.
+The model sees each finding's id, metrics, summary, and whether it is still ongoing. It never sees the person's id, the daily values or the date. So the prompt stays the same for as long as the findings do, and a product can reuse the answer instead of calling the model again.
 
 The answer below was recorded once and replays offline:
 
@@ -177,12 +177,12 @@ The answer below was recorded once and replays offline:
 $ bodybaseline advise data/synthetic/demo/daily.csv --as-of 2026-02-25 --replay recordings/advice-demo.jsonl
 p001, advice as of 2026-02-25: advice
   findings considered: steps_low@2026-02-21, recovery_strain@2026-02-23
-  model claude-opus-5: 3,540 input and 916 output tokens, 12.2 s
+  model claude-opus-5: 3,552 input and 1,125 output tokens, 15.0 s
 
-Your steps were below your usual range on 3 days between 2026-02-21 and 2026-02-23: 2,441 steps on average against a usual 5,690 steps (57 % lower).  [steps_low@2026-02-21]
-Overlapping with that, your resting heart rate was above and your heart-rate variability below your usual range together on 2 days between 2026-02-23 and 2026-02-24, with resting heart rate 72 bpm on average against a usual 66 bpm and heart-rate variability 51 ms on average against a usual 79 ms (35 % lower).  [recovery_strain@2026-02-23]
-For now, it makes sense to give yourself some rest, keep your sleep times regular, ease off hard training and stick to light movement such as an easy walk when you feel up to it.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
-Keep noticing how you feel day to day, and if these changes carry on or you feel unwell, it is worth talking to a doctor.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
+Your steps were below your usual range on 3 days between 2026-02-21 and 2026-02-23, at 2,441 steps on average against a usual 5,690 steps (57 % lower), and that stretch has now ended.  [steps_low@2026-02-21]
+Separately, on 2 days between 2026-02-23 and 2026-02-24 your resting heart rate ran above your usual range at 72 bpm on average against a usual 66 bpm (6 bpm higher) while your heart-rate variability ran below it at 51 ms on average against a usual 79 ms (35 % lower), and this has also ended.  [recovery_strain@2026-02-23]
+Since both changes have passed, a sensible approach is to keep a regular sleep routine, build your walking and other movement back up gently, and hold off on your hardest training sessions until you feel steady again.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
+Keep noticing how you feel day to day, and talk to a doctor if these patterns come back, carry on, or you feel unwell.  [steps_low@2026-02-21, recovery_strain@2026-02-23]
 ```
 
 - **The recording.** Made on 2026-12-11 with `--backend claude-cli --record recordings/advice-demo.jsonl` on an Apple M4 Pro. The data is the demo person from [Personal baselines](#personal-baselines): seed 7, with an illness scenario from 2026-02-21 to 2026-02-25.

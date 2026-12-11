@@ -104,9 +104,17 @@ def test_the_model_sees_findings_and_nothing_about_the_person(ill):
     advice.advise(analysis, RULES, SAFETY, model, as_of)
     ((system, prompt, schema),) = model.calls
     assert analysis.person_id not in prompt and analysis.person_id not in system
-    assert recent_id(ill) in prompt and f"Date of this advice: {as_of}" in prompt
+    assert recent_id(ill) in prompt and str(as_of) not in prompt
+    assert '"status": "ended"' in prompt  # it ended two days before the advice date
     assert "at most 4 sentences" in system
     assert schema is advice.SCHEMA
+
+
+def test_a_finding_is_ongoing_until_a_later_day_is_scored(ill):
+    analysis, as_of = ill
+    (finding,) = advice.advise(analysis, RULES, SAFETY, None, as_of).findings
+    assert advice.ongoing(finding, analysis.scored, finding.end)
+    assert not advice.ongoing(finding, analysis.scored, as_of)
 
 
 @pytest.mark.parametrize(
@@ -181,14 +189,19 @@ def test_failures_fall_back_to_the_plain_findings(ill, backend, note):
     assert result.text == f"{SAFETY.fallback}\n- {result.findings[0].summary}"
 
 
+def test_the_prompt_does_not_change_while_the_findings_do_not(ill):
+    """Days after a finding ended give the same prompt, so one answer can serve them all."""
+    analysis, as_of = ill
+    prompts = set()
+    for offset in range(3, 8):
+        model = Scripted(sentences(("Rest.", [recent_id(ill)])))
+        advice.advise(analysis, RULES, SAFETY, model, as_of + timedelta(offset))
+        prompts.add(model.calls[0][1])
+    assert len(prompts) == 1
+
+
 def test_numbers_are_normalised():
-    assert advice.numbers("8,123 steps on 02 days, 6.50 h, 2026-02-21") == {
-        "8123",
-        "2",
-        "6.5",
-        "2026",
-        "21",
-    }
+    assert advice.numbers("8,123 steps on 02 days, 6.50 h") == {"8123", "2", "6.5"}
 
 
 def test_only_data_up_to_the_advice_date_is_used(ill):
