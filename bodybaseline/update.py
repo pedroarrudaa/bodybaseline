@@ -30,7 +30,7 @@ from bodybaseline.daily import DataError, Metric, Observation
 from bodybaseline.findings import Analysis, analyse_person
 from bodybaseline.retention_eval import LABELS, MODEL, Shown, shown_of
 from bodybaseline.rules import Rules
-from bodybaseline.safety import SafetyRules, red_flags
+from bodybaseline.safety import RedFlag, SafetyRules, red_flags
 
 Key = tuple[date, Metric]
 
@@ -122,10 +122,13 @@ def state(
     if not observations:
         return None
     analysis = analyse_person(person_id, daily.group(observations)[person_id], rules)
-    flags = frozenset(
-        f"{f.rule.id}@{f.confirmed_on}" for f in red_flags(analysis.scored, safety_rules)
-    )
+    flags = frozenset(flag_id(f) for f in red_flags(analysis.scored, safety_rules))
     return State(analysis, flags, shown_of(advise(analysis, rules, safety_rules, None)))
+
+
+def flag_id(flag: RedFlag) -> str:
+    """A red flag's name: its rule and the day it was confirmed."""
+    return f"{flag.rule.id}@{flag.confirmed_on}"
 
 
 def _days(before: State | None, after: State | None) -> dict[Metric, list[date]]:

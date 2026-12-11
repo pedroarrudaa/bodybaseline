@@ -4,13 +4,13 @@ import contextlib
 import io
 import json
 import random
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from bodybaseline import live_eval, rules, safety
+from bodybaseline import live_eval, rules, safety, update
 from bodybaseline.cli import main
-from bodybaseline.synth import generate_cohort, write_cohort
+from bodybaseline.synth import generate_cohort, generate_person, write_cohort
 
 RULES = rules.load()
 SAFETY = safety.load()
@@ -67,14 +67,59 @@ def test_the_source_holds_the_provisional_value_until_the_final_one_comes(person
     assert a.obs in live_eval.held(found, a.final, start)
 
 
+def test_a_new_name_over_the_same_days_is_a_moved_finding_not_a_new_one():
+    day = date(2026, 3, 1)
+
+    def period(kind, start, end):
+        return (kind, day + timedelta(start), day + timedelta(end))
+
+    gone = [period("steps_low", 0, 5), period("sleep_short", 0, 3)]
+    new = [period("steps_low", 1, 6), period("steps_low", 20, 22)]
+    assert live_eval.sort_out(gone, new) == (1, 1, 1)  # appeared, moved, taken back
+    # Two removed and one added over both: each is paired once, so one is taken back.
+    merged = live_eval.sort_out([period("a", 0, 0), period("a", 0, 1)], [period("a", 0, 1)])
+    assert merged == (0, 1, 1)
+    assert live_eval.sort_out([], []) == (0, 0, 0)
+
+
+def assert_counts_add_up(observations, result):
+    """What appeared, less what was taken back, is what computing everything at once finds."""
+    people = sorted({o.person_id for o in observations})
+    at_once = [
+        update.state([o for o in observations if o.person_id == p], p, RULES, SAFETY)
+        for p in people
+    ]
+    assert result.findings[0] - result.findings[2] == sum(len(s.analysis.findings) for s in at_once)
+    assert result.flags[0] - result.flags[2] == sum(len(s.flags) for s in at_once)
+
+
 def test_every_way_ends_where_computing_everything_at_once_ends(cohort):
     on_time, late = live_eval.measure(cohort, RULES, SAFETY, LATE, fetch_days=7)
     for result in (on_time, late):
         assert result.people == 3 and result.equal_end == 3
         assert result.calls_needed <= result.calls_every
         assert result.changed <= result.updates == len(result.seconds)
+        assert_counts_add_up(cohort, result)
     assert on_time.updates == 3 * 60  # one a day, and nothing comes after the last day
     assert late.updates > on_time.updates
+
+
+def test_late_values_move_and_take_back_what_was_shown():
+    people = [
+        generate_person(
+            "p001", 7, 90, scenarios=["very_high_resting_heart_rate", "training_overload"]
+        ),
+        generate_person("p002", 7, 90, scenarios=["illness_onset", "sleep_debt"]),
+    ]
+    observations = [o for p in people for o in p.observations]
+    on_time, late = live_eval.measure(observations, RULES, SAFETY, LATE, seed=2)
+    # On time, a value never changes an earlier day, so nothing shown moves or is taken back.
+    assert on_time.findings[1:] == on_time.flags[1:] == (0, 0)
+    # Late and revised: with this seed a finding moves, and a red flag moves and one is taken back.
+    assert late.findings[1] and late.flags[1] and late.flags[2]
+    for result in (on_time, late):
+        assert result.equal_end == 2
+        assert_counts_add_up(observations, result)
 
 
 def test_a_fetch_shorter_than_the_delays_loses_values(cohort):
@@ -92,6 +137,7 @@ def test_the_command_writes_both_reports(tmp_path):
     runs = json.loads(document.read_text())["runs"]
     assert [r["name"] for r in runs] == ["on time", "late and revised"]
     assert all(r["end_state_equal_to_computing_at_once"] == 2 for r in runs)
+    assert set(runs[1]["findings"]) == set(runs[1]["red_flags"]) == set(live_eval.SORTED)
 
 
 @pytest.mark.parametrize(

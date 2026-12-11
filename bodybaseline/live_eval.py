@@ -9,8 +9,9 @@ Each person gets one update a day: the rows the source holds at that moment for 
 
 The shares are assumptions of this eval, not measured on real devices. Counted: updates that
 changed rows; model calls when the prompt changed, against a model call on every update that
-brought new rows while a model was needed; findings that appeared and later went; whether the end
-state equals computing everything at once; and the time each update took.
+brought new rows while a model was needed; findings and red flags that appeared, moved to another
+first day, or were taken back; whether the end state equals computing everything at once; and the
+time each update took.
 """
 
 from __future__ import annotations
@@ -28,7 +29,13 @@ from bodybaseline.daily import Observation
 from bodybaseline.evaluate import MONTH_DAYS
 from bodybaseline.retention_eval import MODEL
 from bodybaseline.rules import Rules
-from bodybaseline.safety import SafetyRules
+from bodybaseline.safety import SafetyRules, red_flags
+
+Period = tuple[str, date, date]
+"""What a finding or a red flag is, for telling a moved one from a new one: its kind or rule,
+first day and last day."""
+
+SORTED = ("appeared", "moved", "taken_back")
 
 
 @dataclass(frozen=True)
@@ -90,6 +97,49 @@ def held(found: list[Arrival], day: date, start: date) -> list[Observation]:
     return out
 
 
+def sort_out(gone: list[Period], new: list[Period]) -> tuple[int, int, int]:
+    """The findings or red flags one update removed and added, as (appeared, moved, taken back).
+    One is named by its kind and start day, so a late or revised value that moves the start
+    removes one name and adds another. A removed one paired with an added one of the same kind
+    over overlapping days has moved; a removed one left unpaired has been taken back. Each is
+    paired once at most, so appeared minus taken back is always the change in how many there
+    are."""
+
+    def same(a: Period, b: Period) -> bool:
+        return a[0] == b[0] and a[1] <= b[2] and b[1] <= a[2]
+
+    free = list(new)
+    moved = 0
+    for g in gone:
+        match = next((n for n in free if same(g, n)), None)
+        if match is not None:
+            free.remove(match)
+            moved += 1
+    return len(new) - moved, moved, len(gone) - moved
+
+
+def _add(a: tuple[int, int, int], b: tuple[int, int, int]) -> tuple[int, int, int]:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def _findings(state: update.State | None, ids: list[str]) -> list[Period]:
+    if state is None or not ids:
+        return []
+    wanted = set(ids)
+    return [(f.label, f.start, f.end) for f in state.analysis.findings if f.id in wanted]
+
+
+def _flags(state: update.State | None, ids: list[str], safety_rules: SafetyRules) -> list[Period]:
+    if state is None or not ids:
+        return []
+    wanted = set(ids)
+    return [
+        (f.rule.id, f.start, f.end)
+        for f in red_flags(state.analysis.scored, safety_rules)
+        if update.flag_id(f) in wanted
+    ]
+
+
 @dataclass
 class Run:
     """One way of arriving, over every person."""
@@ -102,8 +152,8 @@ class Run:
     changed: int = 0
     calls_needed: int = 0
     calls_every: int = 0
-    findings_new: int = 0
-    findings_gone: int = 0
+    findings: tuple[int, int, int] = (0, 0, 0)
+    flags: tuple[int, int, int] = (0, 0, 0)
     equal_end: int = 0
     seconds: list[float] = field(default_factory=list)
 
@@ -135,8 +185,8 @@ class Run:
             "model_calls_when_the_prompt_changed": self.calls_needed,
             "model_calls_on_every_update_with_new_rows": self.calls_every,
             "calls_saved": round(self.saved, 4),
-            "findings_new": self.findings_new,
-            "findings_no_longer_found": self.findings_gone,
+            "findings": dict(zip(SORTED, self.findings, strict=True)),
+            "red_flags": dict(zip(SORTED, self.flags, strict=True)),
             "end_state_equal_to_computing_at_once": self.equal_end,
             "update_ms_median": round(1000 * statistics.median(self.seconds), 2)
             if self.seconds
@@ -165,9 +215,10 @@ def simulate(
     while day <= last:
         start = day - timedelta(fetch_days - 1)
         new = held(found, day, start)
+        before = state
         began = time.perf_counter()
         current, changes, state = update.step(
-            current, new, person_id, start, day, rules, safety_rules, before=state
+            current, new, person_id, start, day, rules, safety_rules, before=before
         )
         run.seconds.append(time.perf_counter() - began)
         run.updates += 1
@@ -176,8 +227,15 @@ def simulate(
             if changes.after is not None and changes.after.path == MODEL:
                 run.calls_every += 1
         run.calls_needed += changes.model_needed
-        run.findings_new += len(changes.new_findings)
-        run.findings_gone += len(changes.gone_findings)
+        findings = sort_out(
+            _findings(before, changes.gone_findings), _findings(state, changes.new_findings)
+        )
+        flags = sort_out(
+            _flags(before, changes.gone_flags, safety_rules),
+            _flags(state, changes.new_flags, safety_rules),
+        )
+        run.findings = _add(run.findings, findings)
+        run.flags = _add(run.flags, flags)
         day += timedelta(1)
 
     def key(o: Observation) -> tuple[date, str]:
@@ -212,6 +270,13 @@ def markdown(runs: list[Run], context: dict[str, Any]) -> str:
     def cells(get: Any) -> str:
         return " | ".join(get(r) for r in runs)
 
+    def sorted_out(what: str, counts: list[tuple[int, int, int]]) -> list[str]:
+        hows = ("that appeared", "moved", "taken back later")
+        return [
+            f"| {what} {how} | " + " | ".join(f"{c[i]:,}" for c in counts) + " |"
+            for i, how in enumerate(hows)
+        ]
+
     lines = [
         "# Live updates eval",
         "",
@@ -237,8 +302,8 @@ def markdown(runs: list[Run], context: dict[str, Any]) -> str:
         )
         + " |",
         f"| model calls saved | {cells(lambda r: f'{r.saved:.1%}')} |",
-        f"| findings that appeared | {cells(lambda r: f'{r.findings_new:,}')} |",
-        f"| findings no longer found later | {cells(lambda r: f'{r.findings_gone:,}')} |",
+        *sorted_out("findings", [r.findings for r in runs]),
+        *sorted_out("red flags", [r.flags for r in runs]),
         "| end state equal to computing everything at once | "
         + cells(lambda r: f"{r.equal_end} of {r.people}")
         + " |",
@@ -248,8 +313,10 @@ def markdown(runs: list[Run], context: dict[str, Any]) -> str:
         "",
         "- **Model calls only when the prompt changed** is what `update` allows: the prompt holds "
         "the findings and not the date, so while it stays the same the last answer still stands.",
-        "- **Findings no longer found later** are findings an update showed that a later update, "
-        "with more or revised data, took back.",
+        "- **Moved** findings and red flags are the same one with another first day: a value that "
+        "came late or was revised changed where it begins. **Taken back** ones were shown by an "
+        "update and removed by a later one, with none of the same kind over the same days in "
+        "their place. A red flag gives the fixed escalation message while it is recent.",
         "- **Time per update** is merging the rows and computing the person once; the state the "
         "previous update left is reused as the state before.",
     ]
