@@ -159,6 +159,8 @@ The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.12 s. Run
 - **What it prints and `--json` writes:** counts of rows, the days whose result changed, finding and red-flag ids, and the advice path. Never a value.
 - **From code:** `update.apply(path, rows, start, end, rules, safety_rules)` returns the same changes; `changes.model_needed` says whether to call `advise` with a model.
 
+Why it computes the whole person again, and why `listen` fetches the data instead of reading it from the notification, is in [ADR 0004](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0004-live-updates.md).
+
 ### Measured on data that arrives day by day
 
 `bodybaseline live-eval` gives each synthetic person one update a day, each fetching the last 7 days, until every value has arrived in its final form. The same people run twice: once with every value on its own day, and once with 20% of values 1 to 4 days late and 5% first arriving with a provisional value within 15% of the final one, revised 1 to 2 days later. These shares are assumptions of the eval, not measured on real devices.
