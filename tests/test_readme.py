@@ -54,7 +54,15 @@ def test_links_work_where_the_readme_is_shown():
     assert targets
     relative = [t for t in targets if not re.match(r"(https?://|#)", t)]
     assert relative == []
-    for target in targets:
-        if target.startswith(REPO):
-            path = re.sub(r"^(blob|raw)/main/", "", target.removeprefix(REPO)).split("#")[0]
-            assert (ROOT / path).exists(), target
+    files = [t for t in targets if re.match(rf"{re.escape(REPO)}(blob|raw)/main/", t)]
+    assert files
+    for target in files:
+        path = re.sub(r"^(blob|raw)/main/", "", target.removeprefix(REPO)).split("#")[0]
+        assert (ROOT / path).exists(), target
+
+
+def test_the_readme_ends_with_use_it_in_your_company():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    last = readme.rsplit("\n## ", 1)[1]
+    assert last.startswith("Use it in your company\n")
+    assert "](https://github.com/pedroarrudaa)" in last

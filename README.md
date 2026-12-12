@@ -1,5 +1,7 @@
 # bodybaseline
 
+[![ci](https://github.com/pedroarrudaa/bodybaseline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pedroarrudaa/bodybaseline/actions/workflows/ci.yml)
+
 Wearables measure sleep, resting heart rate, heart-rate variability and steps every day. bodybaseline turns that stream into something a person can act on. It learns what is normal for each person, finds the deviations that matter, backs every finding with the data that supports it, and keeps any advice inside safety rules.
 
 > **Not a medical device. It does not diagnose, and it is not medical advice.** It is an engineering toolkit for products that work with wearable data. Its safety rules are meant to be written and reviewed by a qualified health professional. All test and demo data is synthetic.
@@ -630,10 +632,10 @@ python3.12 -m venv .venv
 
 The bar for contributions is in [CONTRIBUTING.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CONTRIBUTING.md).
 
-## Use it in your company
-
-I set this up for companies as an independent consultant. Contact details are on my [GitHub profile](https://github.com/pedroarrudaa).
-
 ## License
 
 MIT
+
+## Use it in your company
+
+I set this up for companies as an independent consultant. Contact details are on my [GitHub profile](https://github.com/pedroarrudaa).
