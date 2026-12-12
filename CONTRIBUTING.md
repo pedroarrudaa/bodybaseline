@@ -2,6 +2,8 @@
 
 The project grows one milestone at a time, in the order of [ROADMAP.md](ROADMAP.md). Every change meets this bar before it is merged.
 
+A security problem is reported privately, as [SECURITY.md](SECURITY.md) describes, not in a public issue.
+
 ## Code
 
 - Python 3.12 or later, standard library first. A new runtime dependency is justified in `docs/adr/`.

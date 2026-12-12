@@ -636,6 +636,8 @@ python3.12 -m venv .venv
 
 The bar for contributions is in [CONTRIBUTING.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CONTRIBUTING.md).
 
+To report a security problem, such as a health value leaking or an erasure that is not complete, see [SECURITY.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/SECURITY.md). Please do not open a public issue for it.
+
 ## License
 
 MIT

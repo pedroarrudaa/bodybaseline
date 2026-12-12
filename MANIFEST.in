@@ -1,6 +1,6 @@
 # The source distribution can be checked on its own: it carries the tests, the scripts they
 # test, and every file the README links to.
-include CHANGELOG.md CONTRIBUTING.md ROADMAP.md
+include CHANGELOG.md CONTRIBUTING.md ROADMAP.md SECURITY.md
 graft docs
 graft scripts
 graft tests
