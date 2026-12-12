@@ -79,7 +79,13 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - `tests/test_guide.py` runs every command the guide shows after a prompt, in order, in an empty folder with no keys set, and checks that it prints what the guide shows. It reads the other commands with the CLI's own parser, with no abbreviated options, reads the JSON examples with the code that reads such files, and follows every link.
   - Measured for the guide: on the 200 people of the test cohort, an `update` of one person's last 7 days with one value changed took 2.35 s on the file of all 200 and 0.15 s on a file of that person alone. So the guide keeps one file per person, and states the limit of `listen`, which keeps one file for everyone.
 - Package metadata for an index: keywords, classifiers, and links to the code, the changelog and the issues.
-- A `package` job in CI builds the wheel and the source distribution and checks their metadata with `twine check --strict`. It installs the wheel in a clean environment, where it runs `bodybaseline demo` from an empty folder, and runs the tests that the source distribution carries.
+- A `package` job in CI builds the wheel and the source distribution and checks their metadata with `twine check --strict`. It installs the wheel in a clean environment, where it checks that `bodybaseline --version` gives the version in `pyproject.toml` and runs `bodybaseline demo` from an empty folder, and runs the tests that the source distribution carries. It is its own workflow (`package.yml`), which CI and releases both call.
+- A release workflow on version tags (`release.yml`).
+  - It makes releases from main only, and `scripts/release.py` checks that the tag, `pyproject.toml` and `CHANGELOG.md` agree: a tag `vX.Y.Z` needs version `X.Y.Z` and a dated section `## [X.Y.Z] - YYYY-MM-DD`, whose text becomes the notes.
+  - It builds and tests the package once, with the package workflow, and makes a GitHub release of exactly those files.
+  - A tag such as `vX.Y.Zrc1` makes a pre-release, with the "Unreleased" section as notes.
+  - Publishing to PyPI is off. It runs only for a final release, when the repository variable `PUBLISH_TO_PYPI` is `true` and PyPI trusts the workflow (trusted publishing, with no token stored).
+  - How to release is in CONTRIBUTING.md.
 
 ### Changed
 
