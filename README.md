@@ -543,7 +543,7 @@ The model and consent options are the same as for `advise`. Without one, a red f
 
 ## Privacy
 
-bodybaseline works on health data. [docs/privacy.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself.
+bodybaseline works on health data. [docs/privacy.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself. Why consent, recordings and erasure work this way is in [ADR 0003](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0003-privacy-by-proof.md).
 
 - **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](https://github.com/pedroarrudaa/bodybaseline/blob/main/tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
 - **Consent before any model call.** The product records each person's answer as an event: consent given, with the version of the text they agreed to, or withdrawn. Right before a model call, bodybaseline takes the person's latest event at that moment; unless it is a consent given, no model is asked and the person gets the fallback. The check is made at the call, not on the date of the advice, so a person who withdrew is not sent to a model again, even for an earlier day. The advice JSON names the consent each call relied on.
