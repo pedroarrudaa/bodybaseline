@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bodybaseline"
-version = "0.0.1"
+version = "0.1.0rc1"
 description = "Personal baselines from wearable data: deviations with evidence, and advice kept inside safety rules, measured on synthetic people."
 readme = "README.md"
 requires-python = ">=3.12"
