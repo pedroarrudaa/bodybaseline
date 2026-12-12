@@ -1,6 +1,7 @@
 """scripts/release.py lets a tag through only when pyproject.toml and CHANGELOG.md agree with it."""
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -98,6 +99,18 @@ def test_the_command_says_what_does_not_match(tmp_path, monkeypatch, capsys):
         capsys.readouterr().err
         == "release: the tag is v0.1.0, but pyproject.toml has version 0.0.1\n"
     )
+
+
+def test_the_changelog_links_work_in_release_notes():
+    """A section of the changelog becomes the notes of a GitHub release, where a relative link
+    resolves against the release's address and leads nowhere."""
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\(([^)\s]+)\)", changelog)
+    assert [t for t in targets if not t.startswith("https://")] == []
+    repo = "https://github.com/pedroarrudaa/bodybaseline/blob/main/"
+    for target in targets:
+        if target.startswith(repo):
+            assert (ROOT / target.removeprefix(repo).split("#")[0]).exists(), target
 
 
 def test_this_project_can_make_a_pre_release_of_its_version():
