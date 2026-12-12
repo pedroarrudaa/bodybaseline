@@ -1,3 +1,4 @@
+import json
 import statistics
 from datetime import timedelta
 
@@ -5,6 +6,7 @@ import pytest
 
 from bodybaseline.daily import Metric, read
 from bodybaseline.synth import (
+    CENTRE,
     GAP_BETWEEN,
     KINDS,
     WARMUP_DAYS,
@@ -125,3 +127,27 @@ def test_cohort_files_round_trip(tmp_path):
         p.person_id: p.scenarios for p in people
     }
     assert truth["p001"].days == 90 and truth["p001"].start == people[0].start
+
+
+def test_same_levels_changes_the_usual_levels_and_nothing_else():
+    drawn = generate_cohort(6, seed=7, days=120)
+    same = generate_cohort(6, seed=7, days=120, same_levels=True)
+    assert {tuple(p.profile.levels.values()) for p in same} == {tuple(CENTRE.values())}
+    for a, b in zip(drawn, same, strict=True):
+        assert a.scenarios == b.scenarios
+        assert (a.profile.noise, a.profile.weekend, a.profile.drift) == (
+            b.profile.noise,
+            b.profile.weekend,
+            b.profile.drift,
+        )
+        assert [(o.day, o.metric, o.device) for o in a.observations] == [
+            (o.day, o.metric, o.device) for o in b.observations
+        ]
+
+
+def test_the_truth_file_says_when_levels_are_the_same(tmp_path):
+    people = generate_cohort(2, seed=7, days=60)
+    _, truth = write_cohort(people, tmp_path / "drawn", seed=7)
+    assert "same_levels" not in json.loads(truth.read_text())["generator"]
+    _, truth = write_cohort(people, tmp_path / "same", seed=7, same_levels=True)
+    assert json.loads(truth.read_text())["generator"]["same_levels"] is True

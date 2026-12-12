@@ -148,14 +148,26 @@ def _clip(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
-def _profile(person_id: str, rng: random.Random) -> Profile:
+# The centre of each metric's usual level across people: what `same_levels` gives everyone.
+CENTRE = {
+    Metric.RESTING_HEART_RATE: 61.0,
+    Metric.HRV_RMSSD: 42.0,
+    Metric.SLEEP_DURATION: 425.0,
+    Metric.STEPS: 7500.0,
+}
+
+
+def _profile(person_id: str, rng: random.Random, same_levels: bool = False) -> Profile:
     m = Metric
     levels = {
-        m.RESTING_HEART_RATE: _clip(rng.gauss(61, 7), 44, 85),
-        m.HRV_RMSSD: _clip(math.exp(rng.gauss(math.log(42), 0.4)), 12, 150),
-        m.SLEEP_DURATION: _clip(rng.gauss(425, 30), 340, 510),
-        m.STEPS: _clip(math.exp(rng.gauss(math.log(7500), 0.35)), 2500, 20000),
+        m.RESTING_HEART_RATE: _clip(rng.gauss(CENTRE[m.RESTING_HEART_RATE], 7), 44, 85),
+        m.HRV_RMSSD: _clip(math.exp(rng.gauss(math.log(CENTRE[m.HRV_RMSSD]), 0.4)), 12, 150),
+        m.SLEEP_DURATION: _clip(rng.gauss(CENTRE[m.SLEEP_DURATION], 30), 340, 510),
+        m.STEPS: _clip(math.exp(rng.gauss(math.log(CENTRE[m.STEPS]), 0.35)), 2500, 20000),
     }
+    if same_levels:
+        # Drawn above all the same, so that every other draw, and so the person, stays as it was.
+        levels = dict(CENTRE)
     noise = {
         m.RESTING_HEART_RATE: rng.uniform(1.5, 3.0),
         m.HRV_RMSSD: rng.uniform(0.10, 0.20),
@@ -314,10 +326,15 @@ def generate_person(
     days: int = 180,
     start: date = DEFAULT_START,
     scenarios: Sequence[str] | None = None,
+    same_levels: bool = False,
 ) -> Person:
-    """One person. With `scenarios=None` the kinds are drawn at random (zero to three)."""
+    """One person. With `scenarios=None` the kinds are drawn at random (zero to three).
+
+    With `same_levels`, the person's usual levels are the centre of the cohort's (`CENTRE`), and
+    everything else is as it would have been: a control for how much detection owes to people
+    differing in their usual levels."""
     rng = _rng(seed, person_id)
-    profile = _profile(person_id, rng)
+    profile = _profile(person_id, rng, same_levels)
     if scenarios is None:
         count = rng.choices((0, 1, 2, 3), weights=(25, 35, 25, 15))[0]
         scenarios = [rng.choice(KINDS) for _ in range(count)]
@@ -415,9 +432,16 @@ def _round(metric: Metric, value: float) -> float:
 
 
 def generate_cohort(
-    people: int, seed: int, days: int = 180, start: date = DEFAULT_START
+    people: int,
+    seed: int,
+    days: int = 180,
+    start: date = DEFAULT_START,
+    same_levels: bool = False,
 ) -> list[Person]:
-    return [generate_person(f"p{index:03d}", seed, days, start) for index in range(1, people + 1)]
+    return [
+        generate_person(f"p{index:03d}", seed, days, start, same_levels=same_levels)
+        for index in range(1, people + 1)
+    ]
 
 
 CONSENT_NOTE = (
@@ -426,7 +450,9 @@ CONSENT_NOTE = (
 )
 
 
-def write_cohort(people: Iterable[Person], directory: str | Path, seed: int) -> tuple[Path, Path]:
+def write_cohort(
+    people: Iterable[Person], directory: str | Path, seed: int, same_levels: bool = False
+) -> tuple[Path, Path]:
     """Write daily.csv and truth.json side by side, and consent.json with a consent marked
     synthetic for each person, given on their first day."""
     people = list(people)
@@ -437,7 +463,12 @@ def write_cohort(people: Iterable[Person], directory: str | Path, seed: int) -> 
     events = [e for p in people for e in consent.synthetic([p.person_id], p.start)]
     consent.write(events, directory / CONSENT_FILE, note=CONSENT_NOTE)
     truth = {
-        "generator": {"name": "bodybaseline.synth", "version": GENERATOR_VERSION, "seed": seed},
+        "generator": {
+            "name": "bodybaseline.synth",
+            "version": GENERATOR_VERSION,
+            "seed": seed,
+            **({"same_levels": True} if same_levels else {}),
+        },
         "note": "Synthetic people. Effect sizes are generator assumptions, not clinical values.",
         "people": [p.truth() for p in people],
     }

@@ -19,6 +19,7 @@ Every measurement in this project is made on people produced by `bodybaseline/sy
 - About 5 % of nights have no sleep, resting heart rate or HRV (watch not worn at night) and about 3 % of days have no steps.
 - About 0.4 % of heart-rate and HRV values are 0, the off-wrist reading some devices report. They are marked implausible and left out of baselines.
 - Each person lives in one home time zone and starts on one device.
+- `--same-levels` gives everyone the centre of the usual-level row (61 bpm, 42 ms, 425 min, 7,500 steps) and leaves everything else as the seed draws it. It is a control: it shows how much a result owes to people differing in their usual levels.
 
 ## Scenarios
 

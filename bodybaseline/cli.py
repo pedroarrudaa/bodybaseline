@@ -277,6 +277,8 @@ def _cohort(directory: Path) -> tuple[list[daily.Observation], dict[str, synth.T
         f"{len(truth)} synthetic people, {next(iter(truth.values())).days} days each, "
         f"generator version {generator.get('version')}, seed {generator.get('seed')}"
     )
+    if generator.get("same_levels"):
+        described += ", the same usual levels for everyone"
     return observations, truth, described
 
 
@@ -422,17 +424,22 @@ def _report(args: argparse.Namespace) -> int:
 
 
 def _synth(args: argparse.Namespace) -> int:
+    same = args.same_levels
     if args.scenario is not None:
         people = [
-            synth.generate_person(f"p{i:03d}", args.seed, args.days, scenarios=args.scenario)
+            synth.generate_person(
+                f"p{i:03d}", args.seed, args.days, scenarios=args.scenario, same_levels=same
+            )
             for i in range(1, args.people + 1)
         ]
     else:
-        people = synth.generate_cohort(args.people, args.seed, args.days)
-    data_path, truth_path = synth.write_cohort(people, args.out, args.seed)
+        people = synth.generate_cohort(args.people, args.seed, args.days, same_levels=same)
+    data_path, truth_path = synth.write_cohort(people, args.out, args.seed, same_levels=same)
     consent_path = data_path.parent / synth.CONSENT_FILE
     values = sum(len(p.observations) for p in people)
     print(f"{len(people)} synthetic people, {args.days} days, seed {args.seed}: {values} values")
+    if same:
+        print("  the same usual levels for everyone; everything else as with this seed")
     counts = synth.summary(people)
     for kind in synth.KINDS + synth.SPECIAL:
         if kind in synth.SPECIAL and not counts[kind]:
@@ -861,6 +868,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         choices=synth.KINDS + synth.SPECIAL,
         help="give every person this scenario (repeat for several); default: drawn at random",
+    )
+    gen.add_argument(
+        "--same-levels",
+        action="store_true",
+        help="give everyone the same usual levels, everything else unchanged (a control)",
     )
     gen.add_argument("--out", required=True, help="directory for daily.csv and truth.json")
     gen.set_defaults(run=_synth)
