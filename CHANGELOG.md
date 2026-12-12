@@ -74,6 +74,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - `erase` recognises the map. It removes the person's rows by their mark and their entry from the map, and keeps rows marked as someone else's. With the map, a recording can be erased without the person's daily data.
   - The receipt counts, for each recording, the rows left marked as someone else's (`rows_left_marked_as_someone_elses`) and the rows left that cannot be attributed (`rows_left_unattributed`).
 - `bodybaseline --version` prints the installed version.
+- `bodybaseline rules --out DIR` copies the shipped detection and safety rules into a folder, so that a product owns and versions its own, and a health professional gets the safety file to set and sign off. It never writes over a file that is already there.
+- [docs/guide.md](docs/guide.md), for running bodybaseline in a product, task by task: install, own the rules, bring in data, record consent, decide what one person sees, keep the data up to date, measure a change, erase and prune, exit codes, and a list to go through before real people.
+  - `tests/test_guide.py` runs every command the guide shows after a prompt, in order, in an empty folder with no keys set, and checks that it prints what the guide shows. It reads the other commands with the CLI's own parser, with no abbreviated options, reads the JSON examples with the code that reads such files, and follows every link.
+  - Measured for the guide: on the 200 people of the test cohort, an `update` of one person's last 7 days with one value changed took 2.35 s on the file of all 200 and 0.15 s on a file of that person alone. So the guide keeps one file per person, and states the limit of `listen`, which keeps one file for everyone.
 - Package metadata for an index: keywords, classifiers, and links to the code, the changelog and the issues.
 - A `package` job in CI builds the wheel and the source distribution and checks their metadata with `twine check --strict`. It installs the wheel in a clean environment, where it runs `bodybaseline demo` from an empty folder, and runs the tests that the source distribution carries.
 

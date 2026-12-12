@@ -19,6 +19,7 @@ Health values appear in what a command is asked to produce. That is the point of
 | `--record` file | yes | per model call: the model, its answer (which repeats numbers from the findings), tokens, time, a SHA-256 key of model, system prompt and prompt, and the person's random mark; no person id and no prompt (see [Model recordings](#model-recordings)) |
 | The subjects map of a recording, `NAME.subjects.json` or `--subjects` | no | each person id and its random mark; created readable by its owner only |
 | The users file of `listen` (`--users`), written by the product | no | each Open Wearables user id and the person id it stands for |
+| `rules --out`, the rules files it copies | no | thresholds, patterns and fixed messages; nothing about any person |
 | `check`, printed | no | counts per metric: days, missing days, devices, implausible values |
 | `fetch`, printed | no | counts of rows read and left out |
 | `erase`, printed, and its receipt | no | the person id, the files, what was removed and left in each, and a SHA-256 of each file before and after |
