@@ -29,6 +29,12 @@ python3.12 -m venv .venv
 .venv/bin/bodybaseline --version
 ```
 
+Each [GitHub release](https://github.com/pedroarrudaa/bodybaseline/releases) also carries the wheel, built and tested by CI. To pin a version, install that file instead of a clone:
+
+```bash
+.venv/bin/pip install bodybaseline-0.1.0rc1-py3-none-any.whl
+```
+
 Install the same version everywhere the product runs it, and keep `bodybaseline --version` with any result you record. The commands below assume `bodybaseline` is on the `PATH`, for example with the virtual environment activated.
 
 ## 2. Follow along with the demo person

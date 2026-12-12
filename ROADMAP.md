@@ -45,7 +45,7 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [x] `update`: new rows for one person and period, merged, with what they changed.
   - [x] Measured on synthetic people whose data arrives day by day, late and revised: model calls needed, and the end state against computing everything at once.
   - [x] Notifications from Open Wearables: signature checked, then fetch and update.
-- [ ] **Packaging.** PyPI-ready metadata, a user guide and a release workflow on version tags.
+- [x] **Packaging.** PyPI-ready metadata, a user guide and a release workflow on version tags.
   - [x] Metadata an index shows, `--version`, README links that work outside the repository, and a CI job that installs the built wheel in a clean environment and runs the demo.
   - [x] A guide for running bodybaseline in a product, task by task, with its commands run by a test.
-  - [ ] A release workflow on version tags that checks the version and the changelog, builds, tests the wheel and makes a GitHub release.
+  - [x] A release workflow on version tags that checks the version and the changelog, builds, tests the wheel and makes a GitHub release.
