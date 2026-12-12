@@ -73,6 +73,9 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - A call that `advise` makes for a person is recorded with that person's mark: 32 random hex characters, not derived from the id. The map from marks to people is a separate file, `NAME.subjects.json` next to the recording or `--subjects FILE`, created readable by its owner only.
   - `erase` recognises the map. It removes the person's rows by their mark and their entry from the map, and keeps rows marked as someone else's. With the map, a recording can be erased without the person's daily data.
   - The receipt counts, for each recording, the rows left marked as someone else's (`rows_left_marked_as_someone_elses`) and the rows left that cannot be attributed (`rows_left_unattributed`).
+- `bodybaseline --version` prints the installed version.
+- Package metadata for an index: keywords, classifiers, and links to the code, the changelog and the issues.
+- A `package` job in CI builds the wheel and the source distribution and checks their metadata with `twine check --strict`. It installs the wheel in a clean environment, where it runs `bodybaseline demo` from an empty folder, and runs the tests that the source distribution carries.
 
 ### Changed
 
@@ -88,5 +91,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - `bodybaseline report` now shows one person on one day, for the team building a product: the decision and the four steps behind it (red flags, recent findings, the model, the checks), what the person would see, the findings with their data points, charts of the last `--window` days (default 56) up to that day, and the JSON a product receives. Data after the report's day is left out, and the advice is always included: without a model, recent findings show the fallback.
 - The advice JSON (`advise --json`, `Advice.as_dict()`) now carries the findings themselves, with their evidence, instead of only their ids, so a product gets what to show and why in one object.
 - `claude -p` runs on `claude-opus-5` by default, since the CLI does not accept the 5.5 id. A replay with no model given uses the only model in the recording.
+- The license is declared as an SPDX expression (`license = "MIT"`), which needs setuptools 77 or later to build. The table form it replaces is deprecated.
+- The README links to files and the image by their full GitHub address, so they also work where the README is shown outside the repository, such as a package index. A test checks that every such link points to a file in the repository.
+- The source distribution now carries the tests, the docs, the changelog, the roadmap and the contributing guide, so that it can be checked on its own.
 - A time zone can be a fixed offset such as `UTC+02:00`, for sources that give only the offset.
 - Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.
