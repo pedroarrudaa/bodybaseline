@@ -241,7 +241,7 @@ That is the third export, with the file path shortened. The notifications came i
 - **Limits.**
   - `listen` speaks plain HTTP on `127.0.0.1` by default. Put it behind a reverse proxy that serves HTTPS.
   - It handles one notification at a time, so the file is never written by two at once.
-  - No notification in this run gave the span written: the Apple Health import does not report one, and `sync.completed` never has one. So `listen` fetched the last 7 days each time. An import of older history needs `fetch` and `update` for that period, or a larger `--days`. A span, when a provider's sync reports one, is handled by the same code and covered by the tests, not by this run.
+  - No notification in this run gave the span written: the Apple Health import does not report one ([#2187](https://github.com/the-momentum/open-wearables/issues/2187)), and `sync.completed` never has one ([#2188](https://github.com/the-momentum/open-wearables/issues/2188)). So `listen` fetched the last 7 days each time. An import of older history needs `fetch` and `update` for that period, or a larger `--days`. A span, when a provider's sync reports one, is handled by the same code and covered by the tests, not by this run.
   - Svix retries for about 28 hours, by Open Wearables' webhook guide. If `listen` is down for longer, those notifications are lost, so a product also runs `fetch` and `update` on a schedule as a backstop.
   - `listen` calls no model. `update` says when the advice needs one again.
 
