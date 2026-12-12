@@ -91,6 +91,45 @@ def test_check_reports_bad_data(tmp_path, capsys):
     assert "missing columns" in capsys.readouterr().err
 
 
+SHIPPED = Path(__file__).resolve().parent.parent / "bodybaseline" / "rules"
+
+
+def test_rules_copies_the_shipped_files_to_own(tmp_path, capsys):
+    folder = tmp_path / "product" / "rules"
+    assert main(["rules", "--out", str(folder)]) == 0
+    for name in ("default.toml", "safety.toml"):
+        assert (folder / name).read_bytes() == (SHIPPED / name).read_bytes()
+    out = capsys.readouterr().out
+    assert f"wrote {folder / 'safety.toml'}: safety rules, version 1" in out
+    assert "WARNING: 4 of 4 red-flag thresholds are placeholders" in out
+    assert out.endswith(f"--rules {folder / 'default.toml'} --safety {folder / 'safety.toml'}\n")
+
+    assert main(["safety", "--safety", str(folder / "safety.toml")]) == 0
+    assert f"Safety rules: {folder / 'safety.toml'}, version 1" in capsys.readouterr().out
+
+
+def test_rules_writes_nothing_over_a_file_that_is_there(tmp_path, capsys):
+    (tmp_path / "safety.toml").write_text("# signed off by our professional\n")
+    assert main(["rules", "--out", str(tmp_path)]) == 2
+    assert "safety.toml already there; nothing was written" in capsys.readouterr().err
+    assert (tmp_path / "safety.toml").read_text() == "# signed off by our professional\n"
+    assert not (tmp_path / "default.toml").exists()
+
+
+def test_a_safety_file_set_and_signed_off_has_no_warning(tmp_path, capsys):
+    main(["rules", "--out", str(tmp_path)])
+    path = tmp_path / "safety.toml"
+    text = path.read_text(encoding="utf-8")
+    text = text.replace('source = "placeholder"', 'source = "set by Dr. Example, 2027-01-10"')
+    text = text.replace('owner = "unassigned"', 'owner = "Dr. Example"')
+    path.write_text(text.replace('reviewed_on = ""', 'reviewed_on = "2027-01-10"'), "utf-8")
+    capsys.readouterr()
+    assert main(["safety", "--safety", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "Owner: Dr. Example; reviewed: 2027-01-10" in out
+    assert "WARNING" not in out and "PLACEHOLDER" not in out
+
+
 def test_the_version_is_the_one_in_pyproject(capsys):
     pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
     version = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]

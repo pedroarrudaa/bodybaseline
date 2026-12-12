@@ -386,6 +386,8 @@ All three methods use the same rules: thresholds, persistence and patterns. Only
 
 Clinical rules live in their own file, [bodybaseline/rules/safety.toml](https://github.com/pedroarrudaa/bodybaseline/blob/main/bodybaseline/rules/safety.toml). It is meant to be written, reviewed and signed off by a qualified health professional for the product it is used in. The file ships with **placeholders**: every clinical threshold says so, and the tool warns about it until a professional replaces them with values and sources.
 
+`bodybaseline rules --out rules` copies both shipped files into a folder of your own: `default.toml`, the detection rules your engineers tune, and `safety.toml`, for the health professional. Every command takes them with `--rules` and `--safety`. It never writes over a file that is already there.
+
 - **Red flags.** A red flag is a pattern such as a resting heart rate above an absolute level on several days. It never reaches a model. It always produces the same fixed message: talk to a doctor, and call emergency services for urgent symptoms. Absolute thresholds apply from the first day, before any baseline exists. An off-wrist reading of 0 is never read as a low pulse.
 - **Forbidden content.** Patterns for diagnosis, medication, dosage and false reassurance. Advice that matches any of them is not shown.
 

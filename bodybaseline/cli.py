@@ -9,7 +9,7 @@ import sys
 import webbrowser
 from collections.abc import Sequence
 from datetime import date
-from importlib import metadata
+from importlib import metadata, resources
 from pathlib import Path
 
 from bodybaseline import (
@@ -157,17 +157,24 @@ def _baseline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _placeholder_warning(rules: safety.SafetyRules) -> str:
+    """The warning for a safety file that is not ready for real people; empty when it is."""
+    if not rules.placeholders and rules.signed_off:
+        return ""
+    return (
+        f"WARNING: {len(rules.placeholders)} of {len(rules.red_flags)} red-flag thresholds "
+        "are placeholders and the file is not signed off. Not for use with real people "
+        "until a health professional sets and signs them."
+    )
+
+
 def _safety(args: argparse.Namespace) -> int:
     rules = safety.load(args.safety)
     reviewed = rules.reviewed_on or "never"
     print(f"Safety rules: {rules.path}, version {rules.version}")
     print(f"Owner: {rules.owner or 'unassigned'}; reviewed: {reviewed}")
-    if rules.placeholders or not rules.signed_off:
-        print(
-            f"WARNING: {len(rules.placeholders)} of {len(rules.red_flags)} red-flag thresholds "
-            "are placeholders and the file is not signed off. Not for use with real people "
-            "until a health professional sets and signs them."
-        )
+    if warning := _placeholder_warning(rules):
+        print(warning)
     print("\nRed flags (always answered with the fixed message below, never by a model):")
     for rule in rules.red_flags:
         source = "PLACEHOLDER" if rule.placeholder else f"source: {rule.source}"
@@ -179,6 +186,34 @@ def _safety(args: argparse.Namespace) -> int:
         hits = safety.forbidden(text, rules)
         verdict = "; ".join(f"{c}: {m!r}" for c, m in hits) if hits else "allowed"
         print(f"\ncheck {text!r}: {verdict}")
+    return 0
+
+
+def _rules(args: argparse.Namespace) -> int:
+    """Copy the shipped rules files out of the package, so that a product owns and versions its
+    own: the detection rules for its engineers, the safety rules for a health professional."""
+    folder = Path(args.out)
+    detection_path, safety_path = folder / "default.toml", folder / "safety.toml"
+    taken = [str(path) for path in (detection_path, safety_path) if path.exists()]
+    if taken:
+        raise FileExistsError(f"{' and '.join(taken)} already there; nothing was written")
+    folder.mkdir(parents=True, exist_ok=True)
+    shipped = resources.files("bodybaseline.rules")
+    for path in (detection_path, safety_path):
+        with path.open("xb") as out:  # "x": never write over a file that appeared meanwhile
+            out.write(shipped.joinpath(path.name).read_bytes())
+    detection, safety_rules = rules_module.load(detection_path), safety.load(safety_path)
+    print(
+        f"wrote {detection_path}: detection rules, version {detection.version}, "
+        "for your engineers to tune and measure"
+    )
+    print(
+        f"wrote {safety_path}: safety rules, version {safety_rules.version}, "
+        "for a health professional to set and sign off"
+    )
+    if warning := _placeholder_warning(safety_rules):
+        print(warning)
+    print(f"use them with --rules {detection_path} --safety {safety_path}")
     return 0
 
 
@@ -853,6 +888,12 @@ def build_parser() -> argparse.ArgumentParser:
     rails.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     rails.add_argument("--check", action="append", help="a sentence to check (repeatable)")
     rails.set_defaults(run=_safety)
+
+    own = commands.add_parser(
+        "rules", help="copy the shipped rules files into a folder, to own and change them"
+    )
+    own.add_argument("--out", required=True, help="the folder for default.toml and safety.toml")
+    own.set_defaults(run=_rules)
 
     ev = commands.add_parser("eval", help="measure findings against synthetic people's truth")
     ev.add_argument("directory", help="a directory written by `bodybaseline synth`")
