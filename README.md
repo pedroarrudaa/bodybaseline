@@ -382,6 +382,23 @@ All three methods use the same rules: thresholds, persistence and patterns. Only
 - **Artefact handling.** It does not change detection, but it removes most of the false alarms that devices and travel cause. A new device raised a finding in its first four weeks for 5 of 49 people with the device reset, and for 14 of 49 without it. Travel raised a finding for 0 of 64 people with the washout, and for 4 of 64 without it.
 - **Not generalised.** The rules were tuned on a separate development cohort (seed 1). The numbers above come from seed 7, which tuning never saw.
 
+Two controls check what these numbers mean. Both ran on 11 December 2026, on the same machine, in 4.4 s each:
+
+```bash
+bodybaseline synth --people 200 --days 180 --seed 7 --same-levels --out data/synthetic/test-same-levels
+bodybaseline eval data/synthetic/test-same-levels --out docs/results/detection-same-levels-2026-12-11.md --json docs/results/detection-same-levels-2026-12-11.json
+```
+
+- **Another person's scenarios.** Every eval report also scores the same findings against someone else's scenarios: each person gets those of the person 1 to 5 places after them, pooled. A finding then counts only where it falls by chance inside another person's scenario. Personal detection falls to 16/260 (6 %) for sleep debt, 13/195 (7 %) for training overload and 11/185 (6 %) for illness onset. So the table above comes from finding the right change in the right person at the right time, and not from how findings are matched.
+- **Where the gain comes from.** `--same-levels` makes the same 200 people with the same usual levels for everyone, and leaves their noise, rhythm, drift, scenarios and missing days as they were. The population reference then detects as much as personal baselines, or more:
+
+  | method | sleep debt | training overload | illness onset | false alarms per person-month |
+  |---|---|---|---|---|
+  | personal | 45/52 (87 %) | 30/39 (77 %) | 35/37 (95 %) | 0.11 |
+  | population | 51/52 (98 %) | 32/39 (82 %) | 36/37 (97 %) | 0.13 |
+
+  The gain of personal baselines comes from people differing in their usual levels. How much they differ is an assumption of the generator (for resting heart rate, a standard deviation of 7 bpm between people), not something measured here. With real people, the gain depends on how much they differ.
+
 **Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/detection-2026-12-11.md).
 
 ## Safety rules

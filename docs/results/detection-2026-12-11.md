@@ -29,6 +29,16 @@ A false alarm is a finding confirmed outside every expected scenario. The rate i
 | personal, no artefact handling | 131 | 0.11 | 4/64 | 14/49 | 0/40 | 327 |
 | population | 358 | 0.31 | 10/64 | 8/49 | 1/40 | 451 |
 
+## Negative control: another person's scenarios
+
+The same findings, scored against the scenarios of another person: each person in turn gets those of the person 1, 2, 3, 4, 5 places after them, and the results are pooled. A finding then counts only where it falls by chance inside someone else's scenario, so detection should fall far below the table above.
+
+| method | sleep_debt | training_overload | illness_onset |
+|---|---|---|---|
+| personal | 16/260 = 6% (4%–10%) | 13/195 = 7% (4%–11%) | 11/185 = 6% (3%–10%) |
+| personal, no artefact handling | 15/260 = 6% (4%–9%) | 13/195 = 7% (4%–11%) | 11/185 = 6% (3%–10%) |
+| population | 17/260 = 7% (4%–10%) | 16/195 = 8% (5%–13%) | 8/185 = 4% (2%–8%) |
+
 ## Methods
 
 - **personal**: own 28-day baseline, device reset and travel washout.

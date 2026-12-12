@@ -1,0 +1,224 @@
+{
+ "context": {
+  "date": "2026-12-11",
+  "command": "bodybaseline eval data/synthetic/test-same-levels --out docs/results/detection-same-levels-2026-12-11.md --json docs/results/detection-same-levels-2026-12-11.json",
+  "data": "200 synthetic people, 180 days each, generator version 1, seed 7, the same usual levels for everyone",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2"
+ },
+ "results": [
+  {
+   "name": "personal",
+   "description": "own 28-day baseline, device reset and travel washout",
+   "detection": {
+    "sleep_debt": {
+     "detected": 45,
+     "total": 52,
+     "rate": 0.865,
+     "ci95": [
+      0.747,
+      0.933
+     ],
+     "median_delay_days": 6
+    },
+    "training_overload": {
+     "detected": 30,
+     "total": 39,
+     "rate": 0.769,
+     "ci95": [
+      0.617,
+      0.874
+     ],
+     "median_delay_days": 3.0
+    },
+    "illness_onset": {
+     "detected": 35,
+     "total": 37,
+     "rate": 0.946,
+     "ci95": [
+      0.823,
+      0.985
+     ],
+     "median_delay_days": 2
+    }
+   },
+   "false_alarms": 121,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.106,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 0,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 6,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 0,
+     "total": 40
+    }
+   },
+   "findings": 313,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 15,
+     "total": 260,
+     "rate": 0.058
+    },
+    "training_overload": {
+     "detected": 14,
+     "total": 195,
+     "rate": 0.072
+    },
+    "illness_onset": {
+     "detected": 12,
+     "total": 185,
+     "rate": 0.065
+    }
+   }
+  },
+  {
+   "name": "personal, no artefact handling",
+   "description": "own 28-day baseline, no device reset, no travel washout",
+   "detection": {
+    "sleep_debt": {
+     "detected": 45,
+     "total": 52,
+     "rate": 0.865,
+     "ci95": [
+      0.747,
+      0.933
+     ],
+     "median_delay_days": 6
+    },
+    "training_overload": {
+     "detected": 30,
+     "total": 39,
+     "rate": 0.769,
+     "ci95": [
+      0.617,
+      0.874
+     ],
+     "median_delay_days": 3.0
+    },
+    "illness_onset": {
+     "detected": 35,
+     "total": 37,
+     "rate": 0.946,
+     "ci95": [
+      0.823,
+      0.985
+     ],
+     "median_delay_days": 2
+    }
+   },
+   "false_alarms": 133,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.116,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 3,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 13,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 0,
+     "total": 40
+    }
+   },
+   "findings": 324,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 14,
+     "total": 260,
+     "rate": 0.054
+    },
+    "training_overload": {
+     "detected": 14,
+     "total": 195,
+     "rate": 0.072
+    },
+    "illness_onset": {
+     "detected": 12,
+     "total": 185,
+     "rate": 0.065
+    }
+   }
+  },
+  {
+   "name": "population",
+   "description": "one reference for everyone: the cohort's pooled median and spread",
+   "detection": {
+    "sleep_debt": {
+     "detected": 51,
+     "total": 52,
+     "rate": 0.981,
+     "ci95": [
+      0.899,
+      0.997
+     ],
+     "median_delay_days": 6
+    },
+    "training_overload": {
+     "detected": 32,
+     "total": 39,
+     "rate": 0.821,
+     "ci95": [
+      0.673,
+      0.91
+     ],
+     "median_delay_days": 3.0
+    },
+    "illness_onset": {
+     "detected": 36,
+     "total": 37,
+     "rate": 0.973,
+     "ci95": [
+      0.862,
+      0.995
+     ],
+     "median_delay_days": 2.0
+    }
+   },
+   "false_alarms": 144,
+   "monitored_days": 34330,
+   "false_alarms_per_person_month": 0.126,
+   "artefacts_with_a_finding": {
+    "travel": {
+     "triggered": 6,
+     "total": 64
+    },
+    "device_swap": {
+     "triggered": 16,
+     "total": 49
+    },
+    "data_gap": {
+     "triggered": 2,
+     "total": 40
+    }
+   },
+   "findings": 365,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 14,
+     "total": 260,
+     "rate": 0.054
+    },
+    "training_overload": {
+     "detected": 19,
+     "total": 195,
+     "rate": 0.097
+    },
+    "illness_onset": {
+     "detected": 10,
+     "total": 185,
+     "rate": 0.054
+    }
+   }
+  }
+ ]
+}

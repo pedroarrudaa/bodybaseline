@@ -59,7 +59,24 @@
      "total": 40
     }
    },
-   "findings": 316
+   "findings": 316,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 16,
+     "total": 260,
+     "rate": 0.062
+    },
+    "training_overload": {
+     "detected": 13,
+     "total": 195,
+     "rate": 0.067
+    },
+    "illness_onset": {
+     "detected": 11,
+     "total": 185,
+     "rate": 0.059
+    }
+   }
   },
   {
    "name": "personal, no artefact handling",
@@ -113,7 +130,24 @@
      "total": 40
     }
    },
-   "findings": 327
+   "findings": 327,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 15,
+     "total": 260,
+     "rate": 0.058
+    },
+    "training_overload": {
+     "detected": 13,
+     "total": 195,
+     "rate": 0.067
+    },
+    "illness_onset": {
+     "detected": 11,
+     "total": 185,
+     "rate": 0.059
+    }
+   }
   },
   {
    "name": "population",
@@ -167,7 +201,24 @@
      "total": 40
     }
    },
-   "findings": 451
+   "findings": 451,
+   "negative_control": {
+    "sleep_debt": {
+     "detected": 17,
+     "total": 260,
+     "rate": 0.065
+    },
+    "training_overload": {
+     "detected": 16,
+     "total": 195,
+     "rate": 0.082
+    },
+    "illness_onset": {
+     "detected": 8,
+     "total": 185,
+     "rate": 0.043
+    }
+   }
   }
  ]
 }
