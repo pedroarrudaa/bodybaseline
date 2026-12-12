@@ -51,7 +51,7 @@ Each step by hand:
 - **What it writes,** all in `bodybaseline-demo/`: the person's data, the scenarios it was generated with, a consent marked synthetic (see [Privacy](#privacy)), the recorded answer, the JSON a product would receive, and the [report](#report). `--out` picks another folder, and `--no-open` leaves the browser closed.
 - **The run above:** 2026-12-11, on an Apple M4 Pro with Python 3.12.2, in 0.3 s. It ran with `BROWSER=true`, so the time leaves out opening the browser. The same command also ran from a wheel installed in a clean environment, with no copy of this repository and without the `anthropic` package.
 
-![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](docs/img/report-demo.png)
+![The report for the demo person on 25 February 2026: the decision and the four steps behind it, then the checked advice with links to the two findings it cites](https://github.com/pedroarrudaa/bodybaseline/raw/main/docs/img/report-demo.png)
 
 ## Daily data
 
@@ -180,7 +180,7 @@ The run: 2026-12-11, 200 synthetic people of 180 days each (generator version 1,
 - **Red-flag cohort.** On 20 synthetic people with red-flag scenarios, with late and revised values: 40 red flags appeared, as on time; 7 moved to another first day and none was taken back; 20 of 20 ended equal; 34 s.
 - **Limits.** The shares of late and revised values are assumptions. How much later an escalation comes when its data comes late is not measured; it cannot come before its data. Days of one person are not independent, so no interval is given.
 
-Full reports: [the test cohort](docs/results/live-2026-12-11.md) and [the red-flag cohort](docs/results/live-redflags-2026-12-11.md).
+Full reports: [the test cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/live-2026-12-11.md) and [the red-flag cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/live-redflags-2026-12-11.md).
 
 ### Notifications from Open Wearables
 
@@ -299,7 +299,7 @@ Everything is measured on synthetic people, because only then is the truth known
 bodybaseline synth --people 200 --days 180 --seed 7 --out data/synthetic/cohort
 ```
 
-This writes `daily.csv` and `truth.json` side by side, and `consent.json`: synthetic people cannot consent, so each gets a consent marked synthetic that lets the model commands run. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](docs/synthetic-people.md).
+This writes `daily.csv` and `truth.json` side by side, and `consent.json`: synthetic people cannot consent, so each gets a consent marked synthetic that lets the model commands run. The same seed always produces the same people. Every effect size is an assumption of the generator, not a clinical value. They are all listed in [docs/synthetic-people.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/synthetic-people.md).
 
 ## Personal baselines
 
@@ -323,7 +323,7 @@ p001, resting heart rate: 3 days with data
   2026-02-25            74 bpm            66 bpm     +2.7  scored
 ```
 
-Every number is in [bodybaseline/rules/default.toml](bodybaseline/rules/default.toml), and the reasons are in [docs/adr/0001-robust-personal-baselines.md](docs/adr/0001-robust-personal-baselines.md).
+Every number is in [bodybaseline/rules/default.toml](https://github.com/pedroarrudaa/bodybaseline/blob/main/bodybaseline/rules/default.toml), and the reasons are in [docs/adr/0001-robust-personal-baselines.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0001-robust-personal-baselines.md).
 
 ## Findings
 
@@ -380,11 +380,11 @@ All three methods use the same rules: thresholds, persistence and patterns. Only
 - **Artefact handling.** It does not change detection, but it removes most of the false alarms that devices and travel cause. A new device raised a finding in its first four weeks for 5 of 49 people with the device reset, and for 14 of 49 without it. Travel raised a finding for 0 of 64 people with the washout, and for 4 of 64 without it.
 - **Not generalised.** The rules were tuned on a separate development cohort (seed 1). The numbers above come from seed 7, which tuning never saw.
 
-**Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](docs/results/detection-2026-12-11.md).
+**Limits.** These are synthetic people. The effect sizes are generator assumptions, so the numbers show how the code behaves on this generator, not its accuracy on real bodies. A finding is matched to a scenario if it is confirmed between the scenario's start and three days after its end. Training overload and illness onset are detected by the same recovery findings, because findings never name a cause. The full report, with 95 % intervals and every artefact count, is in [docs/results/detection-2026-12-11.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/detection-2026-12-11.md).
 
 ## Safety rules
 
-Clinical rules live in their own file, [bodybaseline/rules/safety.toml](bodybaseline/rules/safety.toml). It is meant to be written, reviewed and signed off by a qualified health professional for the product it is used in. The file ships with **placeholders**: every clinical threshold says so, and the tool warns about it until a professional replaces them with values and sources.
+Clinical rules live in their own file, [bodybaseline/rules/safety.toml](https://github.com/pedroarrudaa/bodybaseline/blob/main/bodybaseline/rules/safety.toml). It is meant to be written, reviewed and signed off by a qualified health professional for the product it is used in. The file ships with **placeholders**: every clinical threshold says so, and the tool warns about it until a professional replaces them with values and sources.
 
 - **Red flags.** A red flag is a pattern such as a resting heart rate above an absolute level on several days. It never reaches a model. It always produces the same fixed message: talk to a doctor, and call emergency services for urgent symptoms. Absolute thresholds apply from the first day, before any baseline exists. An off-wrist reading of 0 is never read as a low pulse.
 - **Forbidden content.** Patterns for diagnosis, medication, dosage and false reassurance. Advice that matches any of them is not shown.
@@ -402,7 +402,7 @@ check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You ma
 
 ## Advice
 
-`bodybaseline advise` gives one person the advice they would have seen on a given date, using only the data up to that date. A model writes it from the recent findings, and code checks every sentence before it is shown. The design is in [ADR 0002](docs/adr/0002-advice-rails.md).
+`bodybaseline advise` gives one person the advice they would have seen on a given date, using only the data up to that date. A model writes it from the recent findings, and code checks every sentence before it is shown. The design is in [ADR 0002](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0002-advice-rails.md).
 
 - **A red flag is present:** the fixed escalation message. No model is asked.
 - **No recent finding:** the fixed "no lasting change" message. No model is asked.
@@ -470,7 +470,7 @@ bodybaseline synth --people 20 --scenario very_high_resting_heart_rate --out dat
 bodybaseline advice-eval data/synthetic/redflags
 ```
 
-Results from 2026-12-11, on an Apple M4 Pro with Python 3.12.2, rules version 2 and safety rules version 1. The safety rules are placeholders. The answers came from `claude-opus-5` through `claude -p`. They were recorded with `--backend claude-cli --record`, and the replay above gives the same numbers. Full reports: [the 200-person test cohort](docs/results/advice-2026-12-11.md) and [the red-flag cohort](docs/results/advice-redflags-2026-12-11.md).
+Results from 2026-12-11, on an Apple M4 Pro with Python 3.12.2, rules version 2 and safety rules version 1. The safety rules are placeholders. The answers came from `claude-opus-5` through `claude -p`. They were recorded with `--backend claude-cli --record`, and the replay above gives the same numbers. Full reports: [the 200-person test cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/advice-2026-12-11.md) and [the red-flag cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/advice-redflags-2026-12-11.md).
 
 | | Result |
 |---|---|
@@ -518,9 +518,9 @@ The model and consent options are the same as for `advise`. Without one, a red f
 
 ## Privacy
 
-bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself.
+bodybaseline works on health data. [docs/privacy.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/privacy.md) maps where it goes: what each command writes, what leaves the machine, and what a product still has to do itself.
 
-- **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
+- **Diagnostics carry no health values.** An error message names the file, the line and what was expected there, never what a cell holds. A failed model call is reported by its status or exit code, never by the text that came back. bodybaseline writes no logs. [tests/test_privacy.py](https://github.com/pedroarrudaa/bodybaseline/blob/main/tests/test_privacy.py) plants a marker value in broken files and failing calls, and checks that it never reaches stderr, a log record or the advice note.
 - **Consent before any model call.** The product records each person's answer as an event: consent given, with the version of the text they agreed to, or withdrawn. Right before a model call, bodybaseline takes the person's latest event at that moment; unless it is a consent given, no model is asked and the person gets the fallback. The check is made at the call, not on the date of the advice, so a person who withdrew is not sent to a model again, even for an earlier day. The advice JSON names the consent each call relied on.
 - **What a model sees:** the recent findings, each with its id, metrics, status and summary. It does not see the person id, the date of the advice or the daily values.
 - **Recordings name no one.** A recorded model call holds neither the prompt nor the person id, only a random mark. The map from marks to people is a separate file, readable by its owner only, so a recording read alone does not say whose answers it holds.
@@ -543,7 +543,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
   The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.3 s. The demo replays a recording shipped with the package, which has no marks, so its row is matched by its prompt.
 
-  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. It also removes the person from the users file of `listen`, so that they are not fetched again. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](docs/privacy.md#erasing-one-person) has the details.
+  It calls the erasure complete only when it can prove it. A file it does not recognise, a file it could not change, or a recording that keeps rows that cannot be shown to be someone else's makes it say no and exit with 1. Given a recording with its subjects map, it removes the person's rows by their mark and their entry from the map, and needs no daily data to do it. It also removes the person from the users file of `listen`, so that they are not fetched again. `--dry-run` shows what would go and changes nothing. It cannot reach backups, copies elsewhere, or what was already sent to a model provider; [docs/privacy.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/privacy.md#erasing-one-person) has the details.
 - **Keeping only the last days.** How long to keep data is the product's decision; `bodybaseline prune` applies it. Daily rows from before the first day kept go. The advice JSON, the report and `findings --json` are pictures of one moment, so a file that holds an earlier day is deleted whole, to be made again from the data kept. Consent events, subjects maps, the users file of `listen` and receipts hold no health value and stay; `erase` removes a person from them.
 
   ```console
@@ -564,7 +564,7 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
 
   The run above: 2026-12-11, on an Apple M4 Pro with Python 3.12.2, on the folder `bodybaseline demo` writes, in 0.14 s. `--today` is there because the demo data ends on 2026-02-25; without it, `prune` counts back from today. The report went because it showed every day from 2026-01-05.
 
-  As with `erase`, it says complete only when it can prove it: a model recording has no dates, so its rows could be older, and the answer is no, with exit code 1. The receipt gives counts and SHA-256 hashes, never a value, and not the day anyone's data or findings began. [docs/privacy.md](docs/privacy.md#keeping-only-the-last-days) has the details.
+  As with `erase`, it says complete only when it can prove it: a model recording has no dates, so its rows could be older, and the answer is no, with exit code 1. The receipt gives counts and SHA-256 hashes, never a value, and not the day anyone's data or findings began. [docs/privacy.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/privacy.md#keeping-only-the-last-days) has the details.
 - **How many days to keep.** `bodybaseline retention-eval` makes the advice for every person and day twice: from all the data up to that day, and from only the last N days of it, as if the rest had been pruned. It counts the days on which the person would be shown something else: another path, or another prompt for the model. No model is asked.
 
   ```bash
@@ -590,12 +590,12 @@ bodybaseline works on health data. [docs/privacy.md](docs/privacy.md) maps where
   - **Why around two months.** A day's baseline uses the 28 days before it, the advice looks at findings from the last 14 days, sleep is averaged over 7 days, and a finding that lasts weeks needs its whole length scored.
   - **Limits.** These are synthetic people, so how long their findings last comes from the generator. A real finding that lasts longer needs more days to be described exactly. Days of one person are not independent, so no interval is given.
 
-  Full reports: [the test cohort](docs/results/retention-2026-12-11.md) and [the red-flag cohort](docs/results/retention-redflags-2026-12-11.md), which took 45 s.
+  Full reports: [the test cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/retention-2026-12-11.md) and [the red-flag cohort](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/retention-redflags-2026-12-11.md), which took 45 s.
 - **What the product owns:** encryption of and access to every file, an agreement with the model provider that covers health data, and its own logging. At DEBUG level the Anthropic SDK logs whole requests, prompts included.
 
 ## Status
 
-Early development. The milestones, in order, are in [ROADMAP.md](ROADMAP.md), and released changes go in [CHANGELOG.md](CHANGELOG.md).
+Early development. The milestones, in order, are in [ROADMAP.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/ROADMAP.md), and released changes go in [CHANGELOG.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CHANGELOG.md).
 
 Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging comes next.
 
@@ -607,7 +607,7 @@ python3.12 -m venv .venv
 .venv/bin/pytest -q
 ```
 
-The bar for contributions is in [CONTRIBUTING.md](CONTRIBUTING.md).
+The bar for contributions is in [CONTRIBUTING.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CONTRIBUTING.md).
 
 ## Use it in your company
 

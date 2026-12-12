@@ -40,3 +40,21 @@ def test_use_it_from_your_code(tmp_path, monkeypatch):
     assert cited == {f["id"] for f in payload["findings"]}
     assert all(f["evidence"] for f in payload["findings"])
     assert printed.getvalue().startswith("advice\n['steps_low@2026-02-21'] Your steps were below")
+
+
+REPO = "https://github.com/pedroarrudaa/bodybaseline/"
+
+
+def test_links_work_where_the_readme_is_shown():
+    """The README is also the package's page on PyPI, where a relative link leads nowhere: every
+    link is a full URL or a heading on the page, and every file it names in the repository
+    exists."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\(([^)\s]+)\)", readme)
+    assert targets
+    relative = [t for t in targets if not re.match(r"(https?://|#)", t)]
+    assert relative == []
+    for target in targets:
+        if target.startswith(REPO):
+            path = re.sub(r"^(blob|raw)/main/", "", target.removeprefix(REPO)).split("#")[0]
+            assert (ROOT / path).exists(), target
