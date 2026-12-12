@@ -9,6 +9,7 @@ import sys
 import webbrowser
 from collections.abc import Sequence
 from datetime import date
+from importlib import metadata
 from pathlib import Path
 
 from bodybaseline import (
@@ -693,10 +694,21 @@ def _prune(args: argparse.Namespace) -> int:
     return 0 if done.complete else 1
 
 
+def _version() -> str:
+    """The installed version, from the package metadata: pyproject.toml is its one source."""
+    try:
+        return metadata.version("bodybaseline")
+    except metadata.PackageNotFoundError:
+        return "unknown (not installed)"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bodybaseline",
         description="Personal baselines from wearable data. Not a medical device.",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {_version()}", help="show the version"
     )
     commands = parser.add_subparsers(dest="command", required=True)
 

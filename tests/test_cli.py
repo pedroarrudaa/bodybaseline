@@ -1,5 +1,9 @@
 import json
+import tomllib
 from datetime import date
+from pathlib import Path
+
+import pytest
 
 from bodybaseline.cli import main
 from bodybaseline.daily import Metric, Observation, write
@@ -85,3 +89,12 @@ def test_check_reports_bad_data(tmp_path, capsys):
     path.write_text("person_id,day\n")
     assert main(["check", str(path)]) == 2
     assert "missing columns" in capsys.readouterr().err
+
+
+def test_the_version_is_the_one_in_pyproject(capsys):
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    version = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    with pytest.raises(SystemExit) as done:
+        main(["--version"])
+    assert done.value.code == 0
+    assert capsys.readouterr().out == f"bodybaseline {version}\n"
