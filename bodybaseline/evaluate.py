@@ -10,6 +10,10 @@ Only the reference for "usual" changes:
 A finding detects an expected scenario if it is relevant to it and is confirmed between the
 scenario's start and its end plus a grace period. A finding confirmed outside every expected
 scenario is a false alarm. False alarms are always reported next to detections.
+
+A negative control scores the same findings against another person's scenarios. Detection should
+then fall to what chance gives; if it did not, the scoring would reward something other than
+finding the right change in the right person at the right time.
 """
 
 from __future__ import annotations
@@ -40,6 +44,9 @@ from bodybaseline.synth import ARTEFACTS, EXPECTED, Truth
 
 GRACE_DAYS = 3
 MONTH_DAYS = 30
+# The negative control gives each person the truth of the person this many places after them,
+# for each shift in turn, and pools the results.
+CONTROL_SHIFTS = (1, 2, 3, 4, 5)
 
 # Which findings count as detecting each expected scenario. A finding never names the cause, so
 # training overload and illness onset are detected by the same recovery findings.
@@ -62,6 +69,7 @@ class MethodResult:
     findings: int = 0
     false_alarms: int = 0
     monitored_days: int = 0
+    control: dict[str, list[bool]] = field(default_factory=dict)
 
     @property
     def false_alarms_per_month(self) -> float:
@@ -89,6 +97,10 @@ class MethodResult:
                 for kind, hits in self.traps.items()
             },
             "findings": self.findings,
+            "negative_control": {
+                kind: {"detected": sum(hits), "total": len(hits), "rate": _rate(hits)}
+                for kind, hits in self.control.items()
+            },
         }
 
 
@@ -232,6 +244,31 @@ def methods(observations: list[Observation], rules: Rules) -> list[Method]:
     ]
 
 
+def shifted_truth(truth: dict[str, Truth], shift: int) -> dict[str, Truth]:
+    """Each person keeps their own period but gets the scenarios of the person `shift` places
+    after them, in the order of their ids."""
+    ids = sorted(truth)
+    return {
+        pid: dataclasses.replace(truth[pid], scenarios=truth[ids[(i + shift) % len(ids)]].scenarios)
+        for i, pid in enumerate(ids)
+    }
+
+
+def negative_control(
+    findings: dict[str, list[Finding]], truth: dict[str, Truth]
+) -> dict[str, list[bool]]:
+    """Detection of the same findings against other people's scenarios, pooled over the shifts.
+    Empty with fewer people than the largest shift needs, where a shift would come back round."""
+    pooled: dict[str, list[bool]] = {kind: [] for kind in EXPECTED}
+    if len(truth) <= max(CONTROL_SHIFTS):
+        return {}
+    for shift in CONTROL_SHIFTS:
+        scored = score_findings("control", "", findings, shifted_truth(truth, shift))
+        for kind in EXPECTED:
+            pooled[kind] += scored.detected[kind]
+    return pooled
+
+
 def run(
     observations: list[Observation], truth: dict[str, Truth], rules: Rules
 ) -> list[MethodResult]:
@@ -239,7 +276,9 @@ def run(
     results = []
     for name, description, method in methods(observations, rules):
         findings = {pid: method(pid, metrics) for pid, metrics in grouped.items()}
-        results.append(score_findings(name, description, findings, truth))
+        result = score_findings(name, description, findings, truth)
+        result.control = negative_control(findings, truth)
+        results.append(result)
     return results
 
 
@@ -315,6 +354,23 @@ def markdown(results: list[MethodResult], context: dict[str, Any]) -> str:
             f"| {r.name} | {r.false_alarms} | {r.false_alarms_per_month:.2f} | {traps} | "
             f"{r.findings} |"
         )
+    if any(r.control for r in results):
+        shifts = ", ".join(str(s) for s in CONTROL_SHIFTS)
+        lines += [
+            "",
+            "## Negative control: another person's scenarios",
+            "",
+            "The same findings, scored against the scenarios of another person: each person in "
+            f"turn gets those of the person {shifts} places after them, and the results are "
+            "pooled. A finding then counts only where it falls by chance inside someone else's "
+            "scenario, so detection should fall far below the table above.",
+            "",
+            "| method | " + " | ".join(EXPECTED) + " |",
+            "|---|" + "---|" * len(EXPECTED),
+        ]
+        for r in results:
+            cells = " | ".join(_pct(r.control.get(kind, [])) for kind in EXPECTED)
+            lines.append(f"| {r.name} | {cells} |")
     lines += ["", "## Methods", ""]
     lines += [f"- **{r.name}**: {r.description}." for r in results]
     lines += [
