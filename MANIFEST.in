@@ -1,0 +1,6 @@
+# The source distribution can be checked on its own: it carries the tests, and every file the
+# README links to.
+include CHANGELOG.md CONTRIBUTING.md ROADMAP.md
+graft docs
+graft tests
+global-exclude *.py[cod] .DS_Store
