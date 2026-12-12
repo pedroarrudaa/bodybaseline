@@ -2,7 +2,9 @@
 
 [![ci](https://github.com/pedroarrudaa/bodybaseline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pedroarrudaa/bodybaseline/actions/workflows/ci.yml)
 
-Wearables measure sleep, resting heart rate, heart-rate variability and steps every day. bodybaseline turns that stream into something a person can act on. It learns what is normal for each person, finds the deviations that matter, backs every finding with the data that supports it, and keeps any advice inside safety rules.
+**Wearable data is easy to collect and hard to act on.** A population threshold misses a change in one person and raises a false alarm in another, and advice written by a model can drift into claims nobody checked.
+
+bodybaseline takes the sleep, resting heart rate, heart-rate variability and steps a wearable measures every day, and learns what is normal for each person. It finds the deviations that matter, backs every finding with the data that supports it, and keeps any advice inside safety rules.
 
 > **Not a medical device. It does not diagnose, and it is not medical advice.** It is an engineering toolkit for products that work with wearable data. Its safety rules are meant to be written and reviewed by a qualified health professional. All test and demo data is synthetic.
 
