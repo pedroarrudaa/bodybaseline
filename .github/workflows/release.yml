@@ -1,0 +1,91 @@
+name: release
+
+# A tag vX.Y.Z (or vX.Y.Zrc1, a pre-release) on a commit of main makes a GitHub release of the
+# files the package workflow built and tested in this run, with the changelog section as notes.
+#
+# Publishing to PyPI is the last job. It runs only for a final release, only when the repository
+# variable PUBLISH_TO_PYPI is "true", and it needs PyPI to trust this workflow and its "pypi"
+# environment (trusted publishing: no token is stored). Until all of that is set up, it is skipped.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.agree.outputs.version }}
+      prerelease: ${{ steps.agree.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "$GITHUB_REF_NAME is not on main; releases are made from main only"
+            exit 1
+          fi
+      - name: the tag, pyproject.toml and CHANGELOG.md agree
+        id: agree
+        run: python scripts/release.py "$GITHUB_REF_NAME" --notes notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    needs: check
+    uses: ./.github/workflows/package.yml
+
+  github:
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: notes
+      - name: the GitHub release, with the wheel and the source distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          kind=()
+          if [ "$PRERELEASE" = "true" ]; then kind=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "bodybaseline $VERSION" --notes-file notes.md "${kind[@]}"
+
+  pypi:
+    needs: [check, github]
+    if: vars.PUBLISH_TO_PYPI == 'true' && needs.check.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bodybaseline/${{ needs.check.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

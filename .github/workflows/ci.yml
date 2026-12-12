@@ -2,7 +2,11 @@ name: ci
 
 on:
   push:
+    branches: ["**"] # a version tag runs the release workflow instead
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -22,29 +26,4 @@ jobs:
       - run: pytest -q
 
   package:
-    # What a user installs: the wheel works on its own, and the source distribution passes its
-    # own tests.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install build twine
-      - run: python -m build
-      - run: twine check --strict dist/*
-      - name: the wheel, installed in a clean environment, runs the demo
-        run: |
-          python -m venv "$RUNNER_TEMP/wheel"
-          "$RUNNER_TEMP/wheel/bin/pip" install dist/*.whl
-          cd "$(mktemp -d)"
-          "$RUNNER_TEMP/wheel/bin/bodybaseline" --version
-          "$RUNNER_TEMP/wheel/bin/bodybaseline" demo --no-open
-      - name: the source distribution passes its own tests
-        run: |
-          mkdir "$RUNNER_TEMP/sdist"
-          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/sdist"
-          cd "$RUNNER_TEMP"/sdist/bodybaseline-*
-          python -m venv "$RUNNER_TEMP/source"
-          "$RUNNER_TEMP/source/bin/pip" install ".[dev]"
-          "$RUNNER_TEMP/source/bin/pytest" -q
+    uses: ./.github/workflows/package.yml

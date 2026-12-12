@@ -1,0 +1,49 @@
+name: package
+
+# The package as a user gets it, built once: its metadata checked, the wheel installed in a clean
+# environment where it runs the demo, and the tests the source distribution carries. CI calls this
+# on every push, and the release workflow publishes exactly the files it built.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - name: the wheel, installed in a clean environment, has the version and runs the demo
+        run: |
+          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/pip" install dist/*.whl
+          cd "$(mktemp -d)"
+          printed="$("$RUNNER_TEMP/wheel/bin/bodybaseline" --version)"
+          echo "$printed"
+          if [ "$printed" != "bodybaseline $version" ]; then
+            echo "expected bodybaseline $version"
+            exit 1
+          fi
+          "$RUNNER_TEMP/wheel/bin/bodybaseline" demo --no-open
+      - name: the source distribution passes its own tests
+        run: |
+          mkdir "$RUNNER_TEMP/sdist"
+          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/sdist"
+          cd "$RUNNER_TEMP"/sdist/bodybaseline-*
+          python -m venv "$RUNNER_TEMP/source"
+          "$RUNNER_TEMP/source/bin/pip" install ".[dev]"
+          "$RUNNER_TEMP/source/bin/pytest" -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
