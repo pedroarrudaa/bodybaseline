@@ -52,3 +52,12 @@ Milestones are done in order, one per change. Each one leaves the toolkit workin
   - [x] Metadata an index shows, `--version`, README links that work outside the repository, and a CI job that installs the built wheel in a clean environment and runs the demo.
   - [x] A guide for running bodybaseline in a product, task by task, with its commands run by a test.
   - [x] A release workflow on version tags that checks the version and the changelog, builds, tests the wheel and makes a GitHub release.
+- [ ] **Supported claims.** A sentence of advice can cite the right finding, copy its numbers and still say something false. Measure how often the checks let that through, and catch it.
+  - [x] A claims eval: sentences about real findings of synthetic people whose truth is known (true ones, mistakes made by code, mistakes written by hand, and the sentences of recorded model answers with mistakes made from them), through the old citation check and the whole check.
+  - [x] A claim check in code: a number belongs to its unit's metric, a number after "usual" is the usual level, a direction matches the change, and a change that has ended is not called ongoing.
+  - [ ] A second model that judges what code does not read (a guessed cause, reassurance, an instruction, an exaggerated severity), with record and replay. A sentence it does not confirm is removed. Measured on the claims eval, with its cost.
+  - [ ] A person reviews a sample of real model sentences, and the judge's agreement with the person is measured.
+  - [ ] The README reports valid citations and supported claims as separate numbers everywhere.
+- [ ] **Safety rules with an owner.** No model is called while the safety file names no owner and no review date, unless a flag says the rules are unreviewed. Measure how many days a lasting change takes to be absorbed by the rolling baseline, and say so when the usual level moved.
+- [ ] **More varied synthetic people.** Heavy-tailed noise, days that depend on the day before, seasons. Detection and false alarms measured on each, next to the current generator.
+- [ ] **A reference service.** A FastAPI service in its own folder, with its own dependencies: documented endpoints, PostgreSQL storage, background processing, one tenant kept apart from another, and access control. The library keeps no runtime dependency.

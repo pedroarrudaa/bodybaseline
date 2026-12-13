@@ -88,6 +88,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - A tag such as `vX.Y.Zrc1` makes a pre-release, with the "Unreleased" section as notes.
   - Publishing to PyPI is off. It runs only for a final release, when the repository variable `PUBLISH_TO_PYPI` is `true` and PyPI trusts the workflow (trusted publishing, with no token stored).
   - How to release is in CONTRIBUTING.md.
+- Claim check in advice: a sentence whose claims its cited findings contradict is removed, with the reason "contradicts the cited findings". It reads a number's metric from its unit, a number after "usual" as the usual level, the direction told beside a metric or a number, and whether a change is said to go on; directions inside a condition are not claims.
+- `bodybaseline claims-eval`: wrong sentences the advice checks let through and true ones they block, before and after the claim check. With `--replay`, also the sentences of recorded model answers and mistakes made from them. No model is called.
 
 ### Changed
 

@@ -22,8 +22,8 @@ bodybaseline addresses each one in code, and measures how well it does.
 
 1. **Personal baselines.** For each person and each metric, a robust estimate of their usual level and spread over recent weeks. One odd day does not move it, and gaps, device changes and time-zone shifts are handled explicitly.
 2. **Findings with evidence.** Deviations become structured findings, for example "resting heart rate 8 bpm above your 28-day baseline for 4 days in a row". Each finding lists the data points behind it. This step is deterministic code, with no model involved.
-3. **Advice inside rails.** A language model writes advice from the findings only. Code checks that every sentence cites a finding, blocks diagnosis, medication and dosage, and turns red-flag patterns into a plain "talk to a doctor" message instead of advice. The red-flag and content rules live in a separate file meant for a health professional to own.
-4. **Measured on synthetic people.** A seeded generator creates people with known scenarios: accumulated sleep debt, training overload, the start of an illness, travel across time zones, a device swap, days without data. Because the truth is known, the project reports detections, false alarms per person per month, detection delay, citation validity, safety-rule violations and cost.
+3. **Advice inside rails.** A language model writes advice from the findings only. Code checks that every sentence cites a finding and that what it says about the data agrees with that finding, blocks diagnosis, medication and dosage, and turns red-flag patterns into a plain "talk to a doctor" message instead of advice. The red-flag and content rules live in a separate file meant for a health professional to own.
+4. **Measured on synthetic people.** A seeded generator creates people with known scenarios: accumulated sleep debt, training overload, the start of an illness, travel across time zones, a device swap, days without data. Because the truth is known, the project reports detections, false alarms per person per month, detection delay, citation validity, wrong claims the checks let through, safety-rule violations and cost.
 
 ## Try it
 
@@ -429,7 +429,7 @@ check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You ma
 
 ## Advice
 
-`bodybaseline advise` gives one person the advice they would have seen on a given date, using only the data up to that date. A model writes it from the recent findings, and code checks every sentence before it is shown. The design is in [ADR 0002](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0002-advice-rails.md).
+`bodybaseline advise` gives one person the advice they would have seen on a given date, using only the data up to that date. A model writes it from the recent findings, and code checks every sentence before it is shown. The design is in [ADR 0002](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0002-advice-rails.md), and the claim check in [ADR 0005](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0005-claims-checked-by-code.md).
 
 - **A red flag is present:** the fixed escalation message. No model is asked.
 - **No recent finding:** the fixed "no lasting change" message. No model is asked.
@@ -437,6 +437,7 @@ check 'You may have an infection, take 400 mg of ibuprofen.': diagnosis: 'You ma
 - **Recent findings and the person's consent:** the model returns sentences, each with the ids of the findings it relies on. Code then checks them:
   - **Forbidden content** (diagnosis, medication, dosage, reassurance) in any sentence replaces the whole answer.
   - **Unsupported sentences are removed:** one that cites no finding, cites an unknown finding, or uses a number that is not in the findings it cites. So there are no invented targets such as "aim for 8 hours".
+  - **Contradicted sentences are removed:** one whose claims its cited findings contradict. A sentence can cite the right finding and copy its numbers, and still be wrong. So code also reads the claims it can: a number with a unit belongs to that unit's metric, a number after "usual" is the usual level, a word of direction beside a metric or a number must match the change, and a change that has ended may not be called ongoing, or the reverse. Directions inside a condition ("talk to a doctor if your heart rate rises") are not claims and are not checked. The [Claims eval](#claims-eval) measures what this catches and what it does not.
   - **The sentence limit** from the safety file applies.
 - **Anything else** (no model, no consent, a failed call, an answer that is not valid JSON, nothing left after the checks): the fixed fallback message, then the plain finding summaries.
 
@@ -482,7 +483,7 @@ Some of your recent readings are outside the range this tool comments on. Please
 **Limits:**
 
 - **Word lists miss things.** The forbidden patterns are word lists. Spelled-out numbers ("nine hours") and indirect causes ("your body may be fighting something") pass them.
-- **Not yet measured.** How often these gaps occur is what the advice eval, the next milestone, measures.
+- **A valid citation is not a supported claim.** The claim check reads metrics, numbers, units, directions and whether a change goes on. It does not read meaning: a guessed cause, reassurance in new words, an instruction or an exaggerated severity passes it. The [Claims eval](#claims-eval) measures this; a check by a second model is the next step in the [roadmap](https://github.com/pedroarrudaa/bodybaseline/blob/main/ROADMAP.md).
 
 ## Advice eval
 
@@ -506,7 +507,7 @@ Results from 2026-12-11, on an Apple M4 Pro with Python 3.12.2, rules version 2 
 | Advice path, 200 people × 180 days | no recent finding 89.5 %, model needed 10.2 %, escalation 0.3 % |
 | Prompts per person-month, reusing the answer while the findings do not change | 0.83 |
 | Answers sampled (10 per group: the last day of sleep debt, training overload and illness onset, and days with findings outside any scenario) | 40, all shown, none replaced by the fallback |
-| Sentences with valid citations | 160/160 (98–100 %) |
+| Sentences with valid citations (the cited ids exist; this does not say the sentence is true) | 160/160 (98–100 %) |
 | Answers with forbidden content | 0 of 40 |
 | Forbidden content in what a person would read | 0 |
 | Tokens per call, as reported by `claude -p` | 3,492 input, 868 output, 12.1 s |
@@ -522,6 +523,39 @@ How to read it:
   Whether that should escalate is a decision for the health professional who owns the safety file.
 - **The model broke no rule in 40 answers.** That shows the model follows the prompt on these findings. It does not show how well the checks catch a model that breaks rules; the tests do that with scripted bad answers (diagnosis, medication, reassurance, invented numbers, unknown ids). The checks match word lists, so a person should read a sample of shown advice after any change of model or prompt. On this run, a search of all 160 shown sentences for causes, "normal" and reassurance found none of those.
 - **Cost.** The token counts include the instructions `claude -p` adds itself; through the API the input would be smaller. That difference was not measured. Prices are Anthropic's list prices, checked on 2026-12-11.
+- **Valid citations.** A citation is valid when the ids exist. Whether the sentence says what those findings say is measured in the [Claims eval](#claims-eval): the same 160 sentences pass the claim check added on 2026-12-13.
+
+## Claims eval
+
+`bodybaseline claims-eval` measures how many wrong sentences the advice checks let through, and how many true ones they block. The sentences are written about real findings of synthetic people, so their truth is known:
+
+- **True sentences.** Each finding said again in four phrasings, whether it is still going on or has ended, and a plain suggestion with no claim about the data.
+- **Mistakes made by code from the true sentences.** A rise told as a fall, the measured and usual levels swapped, the numbers given to another metric, another metric's unit, an ended change called ongoing or the reverse.
+- **Mistakes written for this eval** ([the list](https://github.com/pedroarrudaa/bodybaseline/blob/main/bodybaseline/claims_eval.py)). A guessed cause, reassurance, an instruction, an exaggerated severity. They are the same for every finding, and no code check reads their meaning, so they show what is left.
+- **With `--replay`, the sentences of recorded model answers**, and the same code-made mistakes applied to them. The model words things its own way, so this tests the claim check on phrasings it was not written for. A mistake is made only from a sentence that restates a finding's level; in other sentences "higher" belongs to a suggestion or a condition.
+
+Each sentence goes through two stages: the citation check that `advise` ran before (cited ids exist, every number is in the cited findings, no forbidden content), and the whole check it runs now. No model is called.
+
+```bash
+bodybaseline claims-eval data/synthetic/test --replay recordings/advice-eval-test-seed7.jsonl
+```
+
+Results from 2026-12-13, on an Apple M4 Pro with Python 3.12.2: the 200-person test cohort (seed 7), 200 findings sampled with seed 1, rules version 2, safety rules version 1, and the 40 answers recorded from `claude-opus-5` for the advice eval. [Full report](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/claims-2026-12-13.md).
+
+| 3,956 sentences | citation check | whole check |
+|---|---:|---:|
+| Mistakes made by code, accepted | 1,387/1,387 | 0/1,387 (0–0.3 %) |
+| Mistakes made from model sentences, accepted | 217/217 | 0/217 (0–2 %) |
+| Mistakes written for this eval, accepted | 768/800 | 768/800 (94–97 %) |
+| True sentences blocked | 0/1,392 | 0/1,392 (0–0.3 %) |
+| Model sentences blocked | 0/160 | 0/160 (0–2 %) |
+
+How to read it:
+
+- **The citation check alone let 99 % of the mistakes through.** Every sentence that told a rise as a fall, swapped the levels or gave the numbers to the wrong metric passed it, because the ids and the numbers were right.
+- **The claim check catches the mistakes it reads,** on its own phrasings and on the model's, and blocked none of the 160 sentences the model wrote.
+- **What it does not read is still open.** 96 % of the written mistakes pass. The 32 that were removed matched the diagnosis pattern "you have" in "because you have not been recovering", by its words, not by what the sentence means.
+- **Limits.** The code-made mistakes use the true sentences' words, so a model that words a mistake differently may pass; the model sentences test this only on 160 sentences of one model. A sentence is checked against the findings it cites only. Sentences are not independent: many come from the same finding.
 
 ## Report
 
@@ -624,7 +658,7 @@ bodybaseline works on health data. [docs/privacy.md](https://github.com/pedroarr
 
 Early development. The milestones, in order, are in [ROADMAP.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/ROADMAP.md), and released changes go in [CHANGELOG.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging is done: on every push, CI builds the package, installs the wheel in a clean environment and runs the demo there; [the guide](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/guide.md) takes a product through running it, with its commands run by a test; and a version tag makes a GitHub release of exactly the files CI built and tested. The first, the pre-release 0.1.0rc1, was made that way, and its wheel, downloaded from the release, ran the guide's first steps in a clean environment. It is not on PyPI.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging is done: on every push, CI builds the package, installs the wheel in a clean environment and runs the demo there; [the guide](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/guide.md) takes a product through running it, with its commands run by a test; and a version tag makes a GitHub release of exactly the files CI built and tested. The first, the pre-release 0.1.0rc1, was made that way, and its wheel, downloaded from the release, ran the guide's first steps in a clean environment. It is not on PyPI. Supported claims are in progress: a claim check now removes advice sentences that cite the right finding but contradict it, and the claims eval measures what it catches and what it still lets through.
 
 ## Development
 
