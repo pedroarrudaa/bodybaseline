@@ -15,6 +15,7 @@ from pathlib import Path
 from bodybaseline import (
     advice,
     advice_eval,
+    claims_eval,
     consent,
     daily,
     demo,
@@ -344,6 +345,43 @@ def _advice_eval(args: argparse.Namespace) -> int:
         "answers": given.as_dict() if given is not None else None,
     }
     _write(args, text, document)
+    return 0
+
+
+def _claims_eval(args: argparse.Namespace) -> int:
+    if args.findings < 1:
+        raise daily.DataError("--findings must be 1 or more")
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, truth, described = _cohort(Path(args.directory))
+    analyses = analyse(observations, rules)
+    advices: list[advice.Advice] = []
+    if args.replay:
+        found = advice_eval.paths(analyses, truth, rules, safety_rules)
+        chosen = advice_eval.sample(
+            found, analyses, truth, args.sample, args.sample_seed, safety_rules.lookback_days
+        )
+        backend = llm.ReplayBackend(args.replay)
+        given = advice_eval.answers(chosen, analyses, rules, safety_rules, backend)
+        advices = [s.advice for s in given.sampled if s.advice.kind == advice.ADVICE]
+    results = claims_eval.run(analyses, safety_rules, args.findings, args.seed, advices)
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}",
+        "sample": f"{args.findings} findings, seed {args.seed}",
+        "machine": evaluate.machine(),
+    }
+    if args.replay:
+        context["model sentences"] = (
+            f"the advice shown in {args.replay}, for the prompts `advice-eval` samples with "
+            f"--sample {args.sample} --seed {args.sample_seed}"
+        )
+    text = claims_eval.markdown(results, context)
+    print(text)
+    _write(args, text, {"context": context, "results": results.as_dict()})
     return 0
 
 
@@ -926,6 +964,27 @@ def build_parser() -> argparse.ArgumentParser:
     tally.add_argument("--json", help="also write the results to this JSON file")
     _model_options(tally)
     tally.set_defaults(run=_advice_eval)
+
+    said = commands.add_parser(
+        "claims-eval",
+        help="measure the advice checks on sentences whose truth is known: mistakes let through, "
+        "true sentences blocked",
+    )
+    said.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    said.add_argument("--findings", type=int, default=200, help="findings to write about (200)")
+    said.add_argument("--seed", type=int, default=1, help="seed for the sample and wording (1)")
+    said.add_argument(
+        "--replay",
+        help="also check the sentences of recorded model answers (a recording made by "
+        "`advice-eval --record`), and mistakes made from them; no model is called",
+    )
+    said.add_argument("--sample", type=int, default=10, help="as in advice-eval (10)")
+    said.add_argument("--sample-seed", type=int, default=1, help="advice-eval's --seed (1)")
+    said.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    said.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    said.add_argument("--out", help="also write the report to this Markdown file")
+    said.add_argument("--json", help="also write the results to this JSON file")
+    said.set_defaults(run=_claims_eval)
 
     flow = commands.add_parser(
         "live-eval",
