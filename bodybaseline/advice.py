@@ -23,6 +23,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from bodybaseline import claims
 from bodybaseline import consent as consent_module
 from bodybaseline.baseline import ScoredDay
 from bodybaseline.daily import Metric
@@ -37,6 +38,9 @@ ADVICE = "advice"
 FALLBACK = "fallback"
 
 PAYLOAD_SCHEMA = "bodybaseline.advice/1"
+
+# The reason given for a sentence whose claims its cited findings contradict.
+CONTRADICTED = "contradicts the cited findings"
 
 # Notes for a fallback where no model was asked.
 NO_MODEL = "no model was configured"
@@ -256,12 +260,19 @@ def _unsupported(text: str, ids: tuple[str, ...], known: dict[str, Finding], giv
     return ""
 
 
-def check(answer: str, findings: Sequence[Finding], safety_rules: SafetyRules) -> Checked:
+def check(
+    answer: str,
+    findings: Sequence[Finding],
+    safety_rules: SafetyRules,
+    ongoing: Collection[str] | None = None,
+) -> Checked:
     """Check a model's answer against the findings it was given and the safety rules.
 
     Forbidden content anywhere replaces the whole answer. Otherwise a sentence is removed when it
-    cites nothing, cites an unknown finding, uses a number the cited findings do not contain, or
-    comes after the sentence limit.
+    cites nothing, cites an unknown finding, uses a number the cited findings do not contain, makes
+    a claim its cited findings contradict (see `claims`), or comes after the sentence limit.
+    `ongoing` holds the ids of the findings still going on; with None, what a sentence says about
+    a change going on or having ended is not checked.
     """
     parsed = _parse(answer)
     if parsed is None:
@@ -279,6 +290,9 @@ def check(answer: str, findings: Sequence[Finding], safety_rules: SafetyRules) -
     removed: list[Dropped] = []
     for text, ids in parsed:
         reason = _unsupported(text, ids, known, given)
+        if not reason:
+            wrong = claims.problems(text, [known[i] for i in ids], ongoing)
+            reason = f"{CONTRADICTED}: {'; '.join(wrong)}" if wrong else ""
         if not reason and len(kept) >= safety_rules.max_sentences:
             reason = f"over the limit of {safety_rules.max_sentences} sentences"
         if reason:
@@ -343,7 +357,7 @@ def advise(
         "output_tokens": completion.output_tokens,
         "seconds": completion.seconds,
     }
-    checked = check(completion.text, recent, safety_rules)
+    checked = check(completion.text, recent, safety_rules, still)
     if checked.problem:
         return Advice(
             **base,
