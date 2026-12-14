@@ -159,6 +159,7 @@ p001, advice as of 2026-02-25: advice
   findings considered: steps_low@2026-02-21, recovery_strain@2026-02-23
   consent: given 2026-01-05T00:00:00+00:00, text synthetic
   model claude-opus-5: 3,552 input and 1,125 output tokens, 15.0 s
+  judge, the same model: 4,245 input and 969 output tokens, 13.7 s
 ...
 wrote out/p001.json
 ```
@@ -170,7 +171,7 @@ The product reads `kind` first. Every field is described in the [README](../READ
 | `escalation` | `text`: the fixed message from the safety file, to talk to a doctor. A red flag never reaches a model. |
 | `no_findings` | `text`: nothing lasting changed recently. |
 | `advice` | `sentences`, each with the ids of the findings it relies on, which are in `findings` with their data points. |
-| `fallback` | `text`: the fixed message and the plain finding summaries. `note` says why: no consent in force, a failed call, or an answer the checks rejected. |
+| `fallback` | `text`: the fixed message and the plain finding summaries. `note` says why: no consent in force, a failed call, an answer the checks rejected, or a judge that could not be asked. |
 
 - **In production, a model instead of the recording.** `--backend api` calls Claude through the Anthropic API, `claude-opus-5-5` by default; `--model` picks another. `--backend claude-cli` runs on a personal Claude subscription and is for development on synthetic data.
 
@@ -249,7 +250,7 @@ bodybaseline advice-eval cohort --rules rules/default.toml --safety rules/safety
   --backend api --record results/advice-ours.jsonl --out results/advice-ours.md
 ```
 
-The checks on the answers match word lists, so after any change of model or prompt, a person also reads a sample of the advice that would be shown.
+The code checks read citations, numbers, units, directions and whether a change goes on; the judge, a second call to the same model, reads what a sentence means. After any change of model or prompt, run `claims-eval` with `--judge-backend` to measure both on sentences whose truth is known, and have a person read a sample of the advice that would be shown.
 
 ## 9. Erase a person, and keep only recent days
 

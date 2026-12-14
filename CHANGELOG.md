@@ -90,6 +90,14 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
   - How to release is in CONTRIBUTING.md.
 - Claim check in advice: a sentence whose claims its cited findings contradict is removed, with the reason "contradicts the cited findings". It reads a number's metric from its unit, a number after "usual" as the usual level, the direction told beside a metric or a number, and whether a change is said to go on; directions inside a condition are not claims.
 - `bodybaseline claims-eval`: wrong sentences the advice checks let through and true ones they block, before and after the claim check. With `--replay`, also the sentences of recorded model answers and mistakes made from them. No model is called.
+- A judge in advice ([ADR 0006](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0006-a-judge-for-meaning.md)). After the code checks, the sentences left go to a second call to the same backend and model, with the same findings and fixed rules. For each sentence it answers supported or not and, if not, one problem: cause, reassurance, instruction, severity, contradiction or other, with no reason in words.
+  - A sentence it does not confirm is removed, with the reason `not confirmed by the judge: <problem>`.
+  - It fails closed: a failed call, or an answer that is not one verdict per sentence, gives the fallback with the note `judge failed: ...`, and so does an answer with no sentence confirmed.
+  - It is on by default. `advise(..., use_judge=False)` skips it, to measure the code checks alone.
+  - The advice JSON has a `judge` field with its tokens and seconds, and `advise` prints them.
+- `claims-eval` asks the judge with `--judge-backend`, `--judge-model`, `--judge-record` and `--judge-replay`, about the sentences of the first `--judge-findings` sampled findings (default 50) that passed the code checks, and about the model's own sentences. The report gains a third column, the judge's failures, tokens and cost. On the test cohort: 0 of 200 written mistakes accepted (96 % passed the code checks alone), 4 of 352 true sentences blocked, 5 of 160 model sentences blocked; 163 calls to `claude-opus-5`, $0.032 each. Report in `docs/results/claims-2026-12-14.md`.
+- `advice-eval` reports the judge: answers judged, its tokens, and the cost of the writer, the judge, an advice and a person-month. On the 40 recorded answers the judge removed 5 of 160 sentences (2 causes, 2 reassurances, 1 with a stray character in a word); an advice costs $0.081, the judge $0.042 of it. Report in `docs/results/advice-2026-12-14.md`.
+- `--replay` together with `--backend` and `--record` completes a recording: it answers what is recorded and asks the backend only for what is missing, appending it.
 
 ### Changed
 
@@ -109,4 +117,11 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - The README links to files and the image by their full GitHub address, so they also work where the README is shown outside the repository, such as a package index. A test checks that every such link points to a file in the repository.
 - The source distribution now carries the tests, the docs, the changelog, the roadmap and the contributing guide, so that it can be checked on its own.
 - A time zone can be a fixed offset such as `UTC+02:00`, for sources that give only the offset.
+- The claim check is stricter.
+  - A sentence that tells a metric's change in both directions is removed. Before, one correct direction excused a wrong one in the same sentence.
+  - A word of direction just before the next metric belongs to that metric: in "a higher heart rate and lower variability", "lower" is variability's.
+  - When the cited findings are in different states, one going on and one ended, each word of status is held to the finding it names by its date or its metric. One that names neither is left to the judge.
+  - The facts it checks against come from data on each finding (`Finding.described`: each metric's mean value and usual level), not from parsing the summary. The summary is written from the same data. On the claims eval, every sentence has the same outcome as before.
+- `erase` also matches the judge's rows of a recording, by rebuilding the judge's prompt from each recorded answer to one of the person's prompts.
+- The demo recording and the advice eval recording hold the judge's rows, added on 2026-12-14 by completing them with `claude-opus-5`.
 - Rules version 2, tuned on the development cohort (seed 1): sleep uses the mean score of 7 nights (threshold 1.25, 3 days), and a resting-heart-rate finding needs 4 days instead of 3.

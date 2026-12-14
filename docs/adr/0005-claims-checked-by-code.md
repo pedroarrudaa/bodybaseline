@@ -46,3 +46,11 @@ On the 2026-12-13 run of `bodybaseline claims-eval`, the old checks let 2,372 of
 - 768 of the 800 written mistakes still pass. The 32 removed matched the diagnosis pattern by the words "you have", not by their meaning. The README says this, next to the numbers.
 - The code-made mistakes reuse the true sentences' words. A model that words a mistake differently may pass, and only 160 sentences of one model test other phrasings. The phrase lists in `claims.py` will need to grow with what new models write, and every change is measured on the same eval.
 - `advice.check` takes the ids of the ongoing findings. `advise` passes them; a caller that passes nothing gets every check except the one on status.
+
+## Update, 2026-12-14
+
+Three changes after review, with the same outcome for every sentence of the claims eval:
+
+- **Both directions told.** A sentence that tells a metric's change as a rise and as a fall is removed. Before, the correct direction excused the wrong one.
+- **Findings in different states.** When the cited findings are one going on and one ended, a word of status is held to the finding the sentence names by a date or a metric that only that finding has. A word that names neither is left to the judge of [ADR 0006](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0006-a-judge-for-meaning.md).
+- **Facts as data.** The check no longer parses the findings' summaries. Each finding carries its metrics' mean values and usual levels, the summary is written from them, and the check reads them, rounded as the summary shows them. Rewording a summary cannot change what the check accepts.
