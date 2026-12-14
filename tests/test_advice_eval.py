@@ -9,6 +9,8 @@ from bodybaseline.findings import analyse
 from bodybaseline.llm import Completion, RecordingBackend
 from bodybaseline.synth import Truth, generate_cohort, generate_person, write_cohort
 
+from .fakes import judge_reply
+
 RULES = rules_module.load()
 SAFETY = safety.load()
 
@@ -24,6 +26,8 @@ class Citing:
         self.calls = 0
 
     def complete(self, system, prompt, schema):
+        if judged := judge_reply(system, prompt):
+            return judged
         self.calls += 1
         first = json.loads(prompt.split("\n", 1)[1])[0]["id"]
         items = [

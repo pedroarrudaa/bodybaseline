@@ -5,9 +5,11 @@ What a person reads comes from one of four paths, tried in this order:
 1. escalation: a red flag is present in the lookback window. The fixed message from the safety
    rules is shown, and no model is called.
 2. no_findings: no finding is present in the lookback window. The fixed message; no model.
-3. advice: the model's sentences that passed every check.
-4. fallback: there was no model, no consent in force, the call failed, or the answer broke a
-   rule. The fixed fallback message, then the plain summaries of the findings.
+3. advice: the model's sentences that passed every check: the code checks, then the judge, a
+   second call that confirms each sentence or does not (see `judge`).
+4. fallback: there was no model, no consent in force, the call failed, the answer broke a rule,
+   or the judge could not be asked. The fixed fallback message, then the plain summaries of the
+   findings.
 
 No model is called without the person's consent in force at the moment of the call. The model
 sees each finding's id, metrics and summary, never the person's id or raw data.
@@ -25,6 +27,7 @@ from typing import Any
 
 from bodybaseline import claims
 from bodybaseline import consent as consent_module
+from bodybaseline import judge as judging
 from bodybaseline.baseline import ScoredDay
 from bodybaseline.daily import Metric
 from bodybaseline.findings import Analysis, Finding, find
@@ -41,6 +44,8 @@ PAYLOAD_SCHEMA = "bodybaseline.advice/1"
 
 # The reason given for a sentence whose claims its cited findings contradict.
 CONTRADICTED = "contradicts the cited findings"
+# The reason given for a sentence the judge did not confirm, before its problem.
+NOT_CONFIRMED = "not confirmed by the judge"
 
 # Notes for a fallback where no model was asked.
 NO_MODEL = "no model was configured"
@@ -142,6 +147,10 @@ class Advice:
     output_tokens: int = 0
     seconds: float = 0.0
     consent: consent_module.Event | None = None
+    judged: bool = False
+    judge_input_tokens: int = 0
+    judge_output_tokens: int = 0
+    judge_seconds: float = 0.0
     prompt: str = field(default="", repr=False)
 
     @property
@@ -165,6 +174,15 @@ class Advice:
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
             "seconds": round(self.seconds, 2),
+            "judge": (
+                {
+                    "input_tokens": self.judge_input_tokens,
+                    "output_tokens": self.judge_output_tokens,
+                    "seconds": round(self.judge_seconds, 2),
+                }
+                if self.judged
+                else None
+            ),
             "consent": (
                 {"given_at": self.consent.at.isoformat(), "text_version": self.consent.text_version}
                 if self.consent
@@ -313,13 +331,19 @@ def advise(
     backend: Backend | None,
     as_of: date | None = None,
     consent: Iterable[consent_module.Event] = (),
+    use_judge: bool = True,
 ) -> Advice:
     """The advice for one person on `as_of` (default: the last day with data), using only the
     data up to that day.
 
     `consent` holds the person's consent events (events of other people are ignored). A model is
     asked only if a consent for model advice is in force at the moment of the call; without
-    one, the person gets the fallback."""
+    one, the person gets the fallback.
+
+    The sentences that pass the code checks then go to the judge, the same backend asked
+    separately (see `judge`); a sentence it does not confirm is removed, and if it cannot be
+    asked the person gets the fallback. `use_judge=False` skips it, for measuring the checks
+    alone; a product leaves it on."""
     every_day = [d.day for days in analysis.scored.values() for d in days]
     if not every_day:
         raise ValueError(f"{analysis.person_id} has no data")
@@ -368,7 +392,39 @@ def advise(
             note=checked.problem,
             **usage,
         )
-    text = " ".join(s.text for s in checked.kept)
-    return Advice(
-        **base, kind=ADVICE, text=text, sentences=checked.kept, dropped=checked.dropped, **usage
-    )
+    kept, dropped = checked.kept, checked.dropped
+    if use_judge:
+        try:
+            judged = judging.judge(backend, prompt, [(s.text, s.finding_ids) for s in kept])
+        except (BackendError, judging.JudgeError) as exc:
+            unchecked = tuple(
+                Dropped(s.text, s.finding_ids, "the judge gave no verdict") for s in kept
+            )
+            note = f"judge failed: {exc}"
+            return Advice(
+                **base,
+                kind=FALLBACK,
+                text=fallback,
+                dropped=dropped + unchecked,
+                note=note,
+                judged=True,
+                **usage,
+            )
+        usage |= {
+            "judged": True,
+            "judge_input_tokens": judged.completion.input_tokens,
+            "judge_output_tokens": judged.completion.output_tokens,
+            "judge_seconds": judged.completion.seconds,
+        }
+        refused = [
+            Dropped(s.text, s.finding_ids, f"{NOT_CONFIRMED}: {v.problem}")
+            for s, v in zip(kept, judged.verdicts, strict=True)
+            if not v.supported
+        ]
+        kept = tuple(s for s, v in zip(kept, judged.verdicts, strict=True) if v.supported)
+        dropped = dropped + tuple(refused)
+        if not kept:
+            note = "no sentence passed the checks"
+            return Advice(**base, kind=FALLBACK, text=fallback, dropped=dropped, note=note, **usage)
+    text = " ".join(s.text for s in kept)
+    return Advice(**base, kind=ADVICE, text=text, sentences=kept, dropped=dropped, **usage)

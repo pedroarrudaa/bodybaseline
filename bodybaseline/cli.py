@@ -67,7 +67,11 @@ def _model_options(parser: argparse.ArgumentParser) -> None:
         help="where --record keeps the map from random marks to people; "
         "default: NAME.subjects.json next to the recording",
     )
-    group.add_argument("--replay", help="answer from a recording instead of calling a model")
+    group.add_argument(
+        "--replay",
+        help="answer from a recording instead of calling a model; with --backend and --record "
+        "too, a prompt the recording lacks is asked live and recorded",
+    )
 
 
 def _consent_option(parser: argparse.ArgumentParser) -> None:
@@ -82,22 +86,37 @@ def _consent(args: argparse.Namespace) -> list[consent.Event]:
 
 
 def _backend(args: argparse.Namespace) -> llm.Backend | None:
+    return _make_backend(args.backend, args.model, args.record, args.replay, args.subjects)
+
+
+def _make_backend(
+    backend: str | None,
+    model: str | None,
+    record: str | None,
+    replay: str | None,
+    subjects: str | None = None,
+) -> llm.Backend | None:
+    args = argparse.Namespace(
+        backend=backend, model=model, record=record, replay=replay, subjects=subjects
+    )
     if args.subjects and not args.record:
         raise llm.BackendError("--subjects needs --record")
-    if args.replay:
-        if args.backend or args.record:
-            raise llm.BackendError("--replay cannot be combined with --backend or --record")
-        return llm.ReplayBackend(args.replay, args.model)
+    if args.replay and bool(args.backend) != bool(args.record):
+        raise llm.BackendError(
+            "--replay takes --backend and --record together (to complete a recording), or neither"
+        )
     if args.backend is None:
         if args.record or args.model:
             raise llm.BackendError("--record and --model need --backend")
-        return None
+        return llm.ReplayBackend(args.replay, args.model) if args.replay else None
     live: llm.Backend
     if args.backend == "api":
         live = llm.AnthropicBackend(args.model or llm.DEFAULT_MODEL)
     else:
         live = llm.ClaudeCliBackend(args.model or llm.CLI_MODEL)
-    return llm.RecordingBackend(live, args.record, args.subjects) if args.record else live
+    if args.record:
+        live = llm.RecordingBackend(live, args.record, args.subjects)
+    return llm.ReplayBackend(args.replay, live.model, live) if args.replay else live
 
 
 def _advise(args: argparse.Namespace) -> int:
@@ -118,6 +137,11 @@ def _advise(args: argparse.Namespace) -> int:
         print(
             f"  model {result.model}: {result.input_tokens:,} input and "
             f"{result.output_tokens:,} output tokens, {result.seconds:.1f} s"
+        )
+    if result.judged:
+        print(
+            f"  judge, the same model: {result.judge_input_tokens:,} input and "
+            f"{result.judge_output_tokens:,} output tokens, {result.judge_seconds:.1f} s"
         )
     print()
     if result.kind == advice.ADVICE:
@@ -349,13 +373,14 @@ def _advice_eval(args: argparse.Namespace) -> int:
 
 
 def _claims_eval(args: argparse.Namespace) -> int:
-    if args.findings < 1:
-        raise daily.DataError("--findings must be 1 or more")
+    if args.findings < 1 or args.judge_findings < 1:
+        raise daily.DataError("--findings and --judge-findings must be 1 or more")
     rules = rules_module.load(args.rules)
     safety_rules = safety.load(args.safety)
     observations, truth, described = _cohort(Path(args.directory))
     analyses = analyse(observations, rules)
     advices: list[advice.Advice] = []
+    answered = ""
     if args.replay:
         found = advice_eval.paths(analyses, truth, rules, safety_rules)
         chosen = advice_eval.sample(
@@ -364,7 +389,17 @@ def _claims_eval(args: argparse.Namespace) -> int:
         backend = llm.ReplayBackend(args.replay)
         given = advice_eval.answers(chosen, analyses, rules, safety_rules, backend)
         advices = [s.advice for s in given.sampled if s.advice.kind == advice.ADVICE]
-    results = claims_eval.run(analyses, safety_rules, args.findings, args.seed, advices)
+        kinds = given.kinds()
+        answered = f"{len(given.called)} answers, {kinds[advice.ADVICE]} shown as advice"
+        if given.fallback_reasons():
+            reasons = "; ".join(f"{r} {n}" for r, n in given.fallback_reasons().items())
+            answered += f", fallback: {reasons}"
+    judge = _make_backend(
+        args.judge_backend, args.judge_model, args.judge_record, args.judge_replay
+    )
+    results = claims_eval.run(
+        analyses, safety_rules, args.findings, args.seed, advices, judge, args.judge_findings
+    )
     context = {
         "date": date.today().isoformat(),
         "command": " ".join(["bodybaseline", *args.argv]),
@@ -376,8 +411,17 @@ def _claims_eval(args: argparse.Namespace) -> int:
     }
     if args.replay:
         context["model sentences"] = (
-            f"the advice shown in {args.replay}, for the prompts `advice-eval` samples with "
-            f"--sample {args.sample} --seed {args.sample_seed}"
+            f"the advice in {args.replay}, for the prompts `advice-eval` samples with "
+            f"--sample {args.sample} --seed {args.sample_seed}: {answered}"
+        )
+    if judge is not None:
+        source = (
+            f"replayed from {args.judge_replay}"
+            if args.judge_replay and not args.judge_backend
+            else f"live, {args.judge_backend}"
+        )
+        context["judge"] = (
+            f"{judge.model} ({source}), on the first {args.judge_findings} sampled findings"
         )
     text = claims_eval.markdown(results, context)
     print(text)
@@ -980,6 +1024,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     said.add_argument("--sample", type=int, default=10, help="as in advice-eval (10)")
     said.add_argument("--sample-seed", type=int, default=1, help="advice-eval's --seed (1)")
+    judging = said.add_argument_group("judge (asked about the sentences the code checks pass)")
+    judging.add_argument("--judge-backend", choices=["api", "claude-cli"], help="as --backend")
+    judging.add_argument("--judge-model", help="as --model")
+    judging.add_argument("--judge-record", help="as --record")
+    judging.add_argument(
+        "--judge-replay", help="as --replay, also with --judge-backend and --judge-record"
+    )
+    judging.add_argument(
+        "--judge-findings",
+        type=int,
+        default=50,
+        help="the judge is asked about this many of the sampled findings (50)",
+    )
     said.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
     said.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
     said.add_argument("--out", help="also write the report to this Markdown file")

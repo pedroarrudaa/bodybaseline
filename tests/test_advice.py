@@ -10,6 +10,8 @@ from bodybaseline.findings import analyse_person
 from bodybaseline.llm import BackendError, Completion, RecordingBackend, ReplayBackend
 from bodybaseline.synth import generate_cohort, generate_person, write_cohort
 
+from .fakes import judge_reply
+
 RULES = rules_module.load()
 SAFETY = safety.load()
 CONSENT = consent.synthetic(["p001"], date(2026, 1, 5))
@@ -25,6 +27,8 @@ class Scripted:
         self.calls = []
 
     def complete(self, system, prompt, schema):
+        if judged := judge_reply(system, prompt):
+            return judged
         self.calls.append((system, prompt, schema))
         return Completion(self.answer, input_tokens=900, output_tokens=120, seconds=1.5)
 
@@ -33,6 +37,8 @@ class Failing:
     model = "failing"
 
     def complete(self, system, prompt, schema):
+        if judged := judge_reply(system, prompt):
+            return judged
         raise BackendError("API error 529: overloaded")
 
 
@@ -291,4 +297,4 @@ def test_advise_command(tmp_path, capsys):
 def test_advise_command_rejects_mixed_model_options(tmp_path, capsys):
     data, _ = write_cohort([generate_person("p001", seed=7, scenarios=[])], tmp_path, seed=7)
     assert main(["advise", str(data), "--replay", "x.jsonl", "--backend", "api"]) == 2
-    assert "cannot be combined" in capsys.readouterr().err
+    assert "--replay takes --backend and --record together" in capsys.readouterr().err

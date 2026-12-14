@@ -157,12 +157,36 @@ class Answers:
         return statistics.mean(values) if values else None
 
     @property
-    def cost_per_call(self) -> float | None:
+    def judged(self) -> list[Advice]:
+        return [a for a in self.called if a.judged]
+
+    def judge_mean(self, attribute: str) -> float | None:
+        values = [getattr(a, f"judge_{attribute}") for a in self.judged]
+        return statistics.mean(values) if values else None
+
+    def _cost(self, tokens_in: float | None, tokens_out: float | None) -> float | None:
         price = PRICES.get(self.model)
-        tokens_in, tokens_out = self.mean("input_tokens"), self.mean("output_tokens")
         if price is None or tokens_in is None or tokens_out is None:
             return None
         return (tokens_in * price[0] + tokens_out * price[1]) / 1_000_000
+
+    @property
+    def cost_per_call(self) -> float | None:
+        """The writer's call."""
+        return self._cost(self.mean("input_tokens"), self.mean("output_tokens"))
+
+    @property
+    def judge_cost_per_call(self) -> float | None:
+        return self._cost(self.judge_mean("input_tokens"), self.judge_mean("output_tokens"))
+
+    @property
+    def cost_per_advice(self) -> float | None:
+        """The writer's call and, where it was asked, the judge's."""
+        writer, judge = self.cost_per_call, self.judge_cost_per_call
+        if writer is None:
+            return None
+        share = len(self.judged) / len(self.called) if self.called else 0.0
+        return writer + (judge or 0.0) * share
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -180,6 +204,12 @@ class Answers:
             "mean_output_tokens": self.mean("output_tokens"),
             "mean_seconds": self.mean("seconds"),
             "cost_per_call_usd": self.cost_per_call,
+            "judged_calls": len(self.judged),
+            "mean_judge_input_tokens": self.judge_mean("input_tokens"),
+            "mean_judge_output_tokens": self.judge_mean("output_tokens"),
+            "mean_judge_seconds": self.judge_mean("seconds"),
+            "judge_cost_per_call_usd": self.judge_cost_per_call,
+            "cost_per_advice_usd": self.cost_per_advice,
             "advice": [{"group": s.group, **s.advice.as_dict()} for s in self.sampled],
         }
 
@@ -366,11 +396,22 @@ def markdown(found: Paths, given: Answers | None, context: dict[str, Any]) -> st
         f"- **Tokens per call:** {given.mean('input_tokens'):,.0f} input and "
         f"{given.mean('output_tokens'):,.0f} output, {given.mean('seconds'):.1f} s on average.",
     ]
-    if cost is not None:
+    if given.judged:
         lines.append(
-            f"- **Cost at list price:** ${cost:.4f} per call; with "
-            f"{found.prompts_per_person_month:.2f} calls per person-month, "
-            f"${cost * found.prompts_per_person_month:.4f} per person-month."
+            f"- **Judge:** asked on {len(given.judged)} of {len(called)} answers; "
+            f"{given.judge_mean('input_tokens'):,.0f} input and "
+            f"{given.judge_mean('output_tokens'):,.0f} output tokens, "
+            f"{given.judge_mean('seconds'):.1f} s on average."
+        )
+    per_advice = given.cost_per_advice
+    if cost is not None and per_advice is not None:
+        judge = given.judge_cost_per_call
+        lines.append(
+            f"- **Cost at list price:** ${cost:.4f} for the writer's call"
+            + (f" and ${judge:.4f} for the judge's" if judge is not None else "")
+            + f"; ${per_advice:.4f} per advice, and with {found.prompts_per_person_month:.2f} "
+            f"advice per person-month, ${per_advice * found.prompts_per_person_month:.4f} per "
+            "person-month."
         )
     removed = [
         (s.group, d) for s in given.sampled for d in s.advice.dropped if s.advice.model_called

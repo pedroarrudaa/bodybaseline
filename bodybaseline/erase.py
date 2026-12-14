@@ -35,9 +35,9 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from bodybaseline import consent, daily, llm, openwearables, store
-from bodybaseline.advice import PAYLOAD_SCHEMA, advise, system_prompt
-from bodybaseline.findings import FINDINGS_SCHEMA, analyse_person
+from bodybaseline import consent, daily, judge, llm, openwearables, store
+from bodybaseline.advice import PAYLOAD_SCHEMA, advise, check, system_prompt
+from bodybaseline.findings import FINDINGS_SCHEMA, Finding, analyse_person
 from bodybaseline.rules import Rules
 from bodybaseline.safety import SafetyRules
 
@@ -367,14 +367,48 @@ def _observations(
     return [rows for rows in per_file if rows], unreadable
 
 
+Prompted = dict[str, tuple[tuple[Finding, ...], frozenset[str]]]
+
+
 def _prompts(
     observations: list[daily.Observation], person_id: str, rules: Rules, safety_rules: SafetyRules
-) -> set[str]:
-    """Every prompt this data gives, one for each day on which a model would be asked."""
+) -> Prompted:
+    """Every prompt this data gives, one for each day on which a model would be asked, with the
+    findings it holds and the ids of those still going on."""
     metrics = daily.group(observations)[person_id]
     analysis = analyse_person(person_id, metrics, rules)
     days = sorted({day for series in metrics.values() for day in series})
-    return {advise(analysis, rules, safety_rules, None, day).prompt for day in days} - {""}
+    found: Prompted = {}
+    for day in days:
+        shown = advise(analysis, rules, safety_rules, None, day)
+        if shown.prompt:
+            facts = json.loads(shown.prompt.split("\n", 1)[1])
+            ongoing = frozenset(f["id"] for f in facts if f["status"] == "ongoing")
+            found[shown.prompt] = (shown.findings, ongoing)
+    return found
+
+
+def _judge_keys(
+    recordings: Sequence[Item],
+    writers: dict[str, tuple[str, str]],
+    prompts: Prompted,
+    rules: SafetyRules,
+) -> set[str]:
+    """The keys of the judge's calls on the answers to the person's prompts. The judge's prompt
+    holds the sentences of an answer that passed the code checks, so it is rebuilt from each
+    recorded answer to one of the person's prompts."""
+    keys = set()
+    for item in recordings:
+        for row in _jsonl(item.path):
+            if row.get("key") not in writers:
+                continue
+            model, prompt = writers[row["key"]]
+            findings, ongoing = prompts[prompt]
+            kept = check(str(row.get("text", "")), findings, rules, ongoing).kept
+            if kept:
+                asked = judge.prompt(prompt, [(s.text, s.finding_ids) for s in kept])
+                keys.add(llm.prompt_key(model, judge.SYSTEM, asked))
+    return keys
 
 
 def marks(items: Sequence[Item], person_id: str) -> tuple[set[str], set[str], str]:
@@ -421,10 +455,14 @@ def recording_keys(
         )
     # A recording may have been made from one file or from all of them together: rebuild both.
     sources = per_file + ([[o for rows in per_file for o in rows]] if len(per_file) > 1 else [])
-    prompts = set().union(*(_prompts(rows, person_id, rules, safety_rules) for rows in sources))
+    prompts: Prompted = {}
+    for rows in sources:
+        prompts |= _prompts(rows, person_id, rules, safety_rules)
     system = system_prompt(safety_rules)
     models = {row["model"] for item in recordings for row in _jsonl(item.path)}
-    keys = {llm.prompt_key(m, system, p) for m in models for p in prompts}
+    writers = {llm.prompt_key(m, system, p): (m, p) for m in models for p in prompts}
+    judged = _judge_keys(recordings, writers, prompts, safety_rules)
+    keys = set(writers) | judged
     where = (
         "1 daily file"
         if len(per_file) == 1
@@ -432,6 +470,8 @@ def recording_keys(
     )
     how = (
         f"rows matched against {len(prompts)} prompts rebuilt from the person's data in {where}, "
+        f"and {len(judged)} judge prompt{'' if len(judged) == 1 else 's'} rebuilt from the "
+        "recorded answers to them, "
         f"with rules version {rules.version} and safety rules version {safety_rules.version}"
     )
     if unreadable:

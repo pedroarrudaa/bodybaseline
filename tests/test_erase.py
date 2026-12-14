@@ -120,7 +120,7 @@ def test_recorded_answers_from_the_persons_data_are_matched(tmp_path):
     result = demo.run(tmp_path / "demo")
     result.data.chmod(0o600)
     code, out, _ = run(["erase", "p001", result.directory, "--receipt", tmp_path / "r.json"])
-    assert code == 0 and "1 row removed" in out
+    assert code == 0 and "2 rows removed" in out  # the writer's answer and the judge's
     assert result.recording.read_text() == ""
     assert stat.S_IMODE(os.stat(result.data).st_mode) == 0o600  # permissions are kept
     assert not list(result.directory.glob(".*writing*"))
@@ -136,7 +136,7 @@ def test_rows_left_in_a_recording_keep_the_erasure_incomplete(tmp_path):
     assert "complete: no (1 recording keeps rows that cannot be shown to be someone else's" in out
     receipt = json.loads((tmp_path / "r.json").read_text())
     (recording,) = [f for f in receipt["files"] if f["kind"] == erase.RECORDING]
-    assert recording["found"] == 1 and recording["rows_left_unattributed"] == 1
+    assert recording["found"] == 2 and recording["rows_left_unattributed"] == 1
     assert receipt["complete"] is False
 
 
@@ -146,7 +146,7 @@ def test_a_recording_without_the_persons_data_cannot_be_checked(tmp_path):
     assert code == 1
     assert "none of the person's daily data was among the files" in out
     assert f"cannot tell whether p001 is in {result.recording}" in out
-    assert len(result.recording.read_text().splitlines()) == 1  # nothing guessed, nothing removed
+    assert len(result.recording.read_text().splitlines()) == 2  # nothing guessed, nothing removed
 
 
 def test_a_file_it_does_not_know_is_listed_and_the_erasure_is_incomplete(store, tmp_path):

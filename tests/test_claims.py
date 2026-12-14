@@ -11,6 +11,8 @@ from bodybaseline.findings import Described, Finding, analyse_person, summarize
 from bodybaseline.llm import Completion
 from bodybaseline.synth import generate_person
 
+from .fakes import judge_reply
+
 RULES = rules_module.load()
 SAFETY = safety.load()
 RHR, HRV, SLEEP, STEPS = (
@@ -224,6 +226,8 @@ class Saying:
     model = "saying"
 
     def complete(self, system, prompt, schema):
+        if judged := judge_reply(system, prompt):
+            return judged
         first = json.loads(prompt.split("\n", 1)[1])[0]["id"]
         items = [
             {"text": "This change is still going on.", "finding_ids": [first]},

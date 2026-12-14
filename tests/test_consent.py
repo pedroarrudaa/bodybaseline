@@ -10,6 +10,8 @@ from bodybaseline.findings import analyse_person
 from bodybaseline.llm import Completion
 from bodybaseline.synth import generate_person, write_cohort
 
+from .fakes import judge_reply
+
 RULES = rules_module.load()
 SAFETY = safety.load()
 NOW = datetime.now(UTC)
@@ -100,6 +102,8 @@ class Model:
         self.answer = json.dumps(answer)
 
     def complete(self, system, prompt, schema):
+        if judged := judge_reply(system, prompt):
+            return judged
         self.calls += 1
         return Completion(self.answer, 10, 5, 0.1)
 
