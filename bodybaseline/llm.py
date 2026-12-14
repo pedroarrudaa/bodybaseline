@@ -246,17 +246,22 @@ class ReplayBackend:
     """Answers from a recording, so demos and tests run offline and cost nothing.
 
     With no model given, the recording must hold answers from a single model, and that one is
-    used.
+    used. With `live` (a backend for the same model, usually a RecordingBackend), a prompt the
+    recording does not hold is asked live instead, so a recording can be completed without
+    asking again what it already holds.
     """
 
-    def __init__(self, path: str | Path, model: str | None = None):
+    def __init__(self, path: str | Path, model: str | None = None, live: Backend | None = None):
         rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines()]
         if model is None:
             models = sorted({row["model"] for row in rows})
             if len(models) != 1:
                 raise BackendError(f"{path}: choose a model, the recording has {models or 'none'}")
             model = models[0]
+        if live is not None and live.model != model:
+            raise BackendError(f"{path}: the recording is {model}, the live backend {live.model}")
         self.model = model
+        self.live = live
         self._answers: dict[str, Completion] = {}
         for row in rows:
             if row["model"] == model:
@@ -264,8 +269,17 @@ class ReplayBackend:
                     row["text"], row["input_tokens"], row["output_tokens"], row["seconds"]
                 )
 
+    def for_person(self, person_id: str) -> ReplayBackend:
+        """The same replay, with a live backend told whose call it is, if it can be."""
+        bound = copy.copy(self)
+        if self.live is not None and hasattr(self.live, "for_person"):
+            bound.live = self.live.for_person(person_id)
+        return bound
+
     def complete(self, system: str, prompt: str, schema: dict[str, Any]) -> Completion:
-        try:
-            return self._answers[prompt_key(self.model, system, prompt)]
-        except KeyError:
-            raise BackendError("no recorded answer for this prompt; re-record the eval") from None
+        found = self._answers.get(prompt_key(self.model, system, prompt))
+        if found is not None:
+            return found
+        if self.live is not None:
+            return self.live.complete(system, prompt, schema)
+        raise BackendError("no recorded answer for this prompt; re-record the eval")

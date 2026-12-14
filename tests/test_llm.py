@@ -142,3 +142,25 @@ def test_replay_picks_the_only_recorded_model(tmp_path):
     with pytest.raises(BackendError, match="choose a model"):
         ReplayBackend(path)
     assert ReplayBackend(path, model="other").model == "other"
+
+
+def test_a_replay_with_a_live_backend_asks_only_what_is_missing(tmp_path):
+    path = tmp_path / "rec.jsonl"
+    RecordingBackend(Scripted(), path).complete("system", "old prompt", SCHEMA)
+    calls = []
+
+    class Counting(Scripted):
+        def complete(self, system, prompt, schema):
+            calls.append(prompt)
+            return super().complete(system, prompt, schema)
+
+    live = RecordingBackend(Counting(), path)
+    completing = ReplayBackend(path, "scripted", live).for_person("p001")
+    completing.complete("system", "old prompt", SCHEMA)
+    completing.complete("system", "new prompt", SCHEMA)
+    assert calls == ["new prompt"]
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    assert len(rows) == 2 and "subject" in rows[1]  # the live call knew whose it was
+    assert ReplayBackend(path).complete("system", "new prompt", SCHEMA).text == ANSWER
+    with pytest.raises(BackendError, match="the recording is scripted"):
+        ReplayBackend(path, "scripted", type("Other", (Scripted,), {"model": "other"})())
