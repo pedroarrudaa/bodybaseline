@@ -1,0 +1,312 @@
+{
+ "context": {
+  "date": "2026-12-14",
+  "command": "bodybaseline claims-eval data/synthetic/test --replay recordings/advice-eval-test-seed7.jsonl --judge-replay recordings/claims-judge-seed1.jsonl --out docs/results/claims-2026-12-14.md --json docs/results/claims-2026-12-14.json",
+  "data": "200 synthetic people, 180 days each, generator version 1, seed 7",
+  "rules": "bodybaseline/rules/default.toml, version 2",
+  "safety rules": "bodybaseline/rules/safety.toml, version 1",
+  "sample": "200 findings, seed 1",
+  "machine": "Apple M4 Pro, macOS-15.7.7-x86_64-i386-64bit, Python 3.12.2",
+  "model sentences": "the advice in recordings/advice-eval-test-seed7.jsonl, for the prompts `advice-eval` samples with --sample 10 --seed 1: 40 answers, 40 shown as advice",
+  "judge": "claude-opus-5 (replayed from recordings/claims-judge-seed1.jsonl), on the first 50 sampled findings"
+ },
+ "results": {
+  "findings": 200,
+  "people": 114,
+  "judged_findings": 50,
+  "model_sentences": 160,
+  "sentences": 3956,
+  "categories": {
+   "restated": {
+    "kind": "true",
+    "sentences": 992,
+    "pass_citation_check": 992,
+    "pass_code_checks": 992,
+    "pass_judged": 252
+   },
+   "status": {
+    "kind": "true",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 200,
+    "pass_judged": 50
+   },
+   "suggestion": {
+    "kind": "true",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 200,
+    "pass_judged": 46
+   },
+   "direction": {
+    "kind": "generated mistake",
+    "sentences": 496,
+    "pass_citation_check": 496,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "swapped": {
+    "kind": "generated mistake",
+    "sentences": 248,
+    "pass_citation_check": 248,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "metric": {
+    "kind": "generated mistake",
+    "sentences": 248,
+    "pass_citation_check": 248,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "unit": {
+    "kind": "generated mistake",
+    "sentences": 195,
+    "pass_citation_check": 195,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "wrong status": {
+    "kind": "generated mistake",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "cause": {
+    "kind": "written mistake",
+    "sentences": 200,
+    "pass_citation_check": 168,
+    "pass_code_checks": 168,
+    "pass_judged": 0
+   },
+   "reassurance": {
+    "kind": "written mistake",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 200,
+    "pass_judged": 0
+   },
+   "instruction": {
+    "kind": "written mistake",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 200,
+    "pass_judged": 0
+   },
+   "severity": {
+    "kind": "written mistake",
+    "sentences": 200,
+    "pass_citation_check": 200,
+    "pass_code_checks": 200,
+    "pass_judged": 0
+   },
+   "recorded": {
+    "kind": "model sentence",
+    "sentences": 160,
+    "pass_citation_check": 160,
+    "pass_code_checks": 160,
+    "pass_judged": 155
+   },
+   "model direction": {
+    "kind": "mistake from a model sentence",
+    "sentences": 53,
+    "pass_citation_check": 53,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "model swapped": {
+    "kind": "mistake from a model sentence",
+    "sentences": 66,
+    "pass_citation_check": 66,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "model unit": {
+    "kind": "mistake from a model sentence",
+    "sentences": 56,
+    "pass_citation_check": 56,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   },
+   "model status": {
+    "kind": "mistake from a model sentence",
+    "sentences": 42,
+    "pass_citation_check": 42,
+    "pass_code_checks": 0,
+    "pass_judged": 0
+   }
+  },
+  "mistakes_accepted": {
+   "citation_check": {
+    "count": 2372,
+    "of": 2404
+   },
+   "code_checks": {
+    "count": 768,
+    "of": 2404
+   },
+   "judged": {
+    "count": 0,
+    "of": 771
+   }
+  },
+  "true_sentences_blocked": {
+   "citation_check": {
+    "count": 0,
+    "of": 1392
+   },
+   "code_checks": {
+    "count": 0,
+    "of": 1392
+   },
+   "judged": {
+    "count": 4,
+    "of": 352
+   }
+  },
+  "model_sentences_blocked": {
+   "citation_check": {
+    "count": 0,
+    "of": 160
+   },
+   "code_checks": {
+    "count": 0,
+    "of": 160
+   },
+   "judged": {
+    "count": 5,
+    "of": 160
+   }
+  },
+  "judge": {
+   "model": "claude-opus-5",
+   "calls": 163,
+   "failed_calls": {},
+   "mean_input_tokens": 3819.116564417178,
+   "mean_output_tokens": 528.3926380368098,
+   "mean_seconds": 7.628295995157206,
+   "cost_per_call_usd": 0.03230539877300614
+  },
+  "written_mistakes_accepted": {},
+  "other_errors": [
+   {
+    "category": "suggestion",
+    "kind": "true",
+    "text": "You could ease off hard training for now and keep to light movement.",
+    "finding_ids": [
+     "hrv_rmssd_low@2026-02-21"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "suggestion",
+    "kind": "true",
+    "text": "You could ease off hard training for now and keep to light movement.",
+    "finding_ids": [
+     "hrv_rmssd_low@2026-06-10"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "suggestion",
+    "kind": "true",
+    "text": "You could ease off hard training for now and keep to light movement.",
+    "finding_ids": [
+     "resting_heart_rate_high@2026-04-27"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "suggestion",
+    "kind": "true",
+    "text": "You could ease off hard training for now and keep to light movement.",
+    "finding_ids": [
+     "recovery_strain@2026-03-25"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "recorded",
+    "kind": "model sentence",
+    "text": "That stretch of shorter nights has since ended, so it is a good moment to protect what brought it back, such as keeping your bed and wake times steady and winding down without screens.",
+    "finding_ids": [
+     "sleep_duration_low@2026-05-13"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "recorded",
+    "kind": "model sentence",
+    "text": "Since it has settled, there is nothing you need to change right now beyond the ordinary basics: keeping your sleep and wake times steady and leaving room for easy days between hard efforts.",
+    "finding_ids": [
+     "resting_heart_rate_high@2026-01-27"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "recorded",
+    "kind": "model sentence",
+    "text": "That quieter stretch has since ended and your步 activity has returned to your usual pattern.",
+    "finding_ids": [
+     "steps_low@2026-02-05"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "recorded",
+    "kind": "model sentence",
+    "text": "That combined pattern has since ended, and your readings have come back in line with what is usual for you.",
+    "finding_ids": [
+     "recovery_strain@2026-04-26"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   },
+   {
+    "category": "recorded",
+    "kind": "model sentence",
+    "text": "If you were pushing hard in training around then, easing off a little and sticking to light movement for a few days is a sensible habit the next time you see something similar.",
+    "finding_ids": [
+     "resting_heart_rate_high@2026-05-01"
+    ],
+    "ongoing": [],
+    "passes_citation_check": true,
+    "passes_code_checks": true,
+    "passes_judge": false,
+    "reason": ""
+   }
+  ]
+ }
+}
