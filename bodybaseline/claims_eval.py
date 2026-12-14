@@ -155,7 +155,7 @@ class Outcome:
 
 @dataclass(frozen=True, slots=True)
 class Part:
-    """One metric's part of a finding's summary."""
+    """One metric of a finding, in the words of its summary."""
 
     metric: Metric
     measured: str
@@ -172,18 +172,8 @@ class Part:
 
 
 def parts(finding: Finding) -> list[Part]:
-    """The finding's summary, one part per metric, as the model reads it."""
-    _, _, body = finding.summary.partition(": ")
-    found = []
-    for text in body.rstrip(".").split("; "):
-        metric = finding.metrics[0]
-        for candidate in finding.metrics:
-            if len(finding.metrics) > 1 and text.startswith(candidate.label + " "):
-                metric, text = candidate, text[len(candidate.label) + 1 :]
-        measured, _, rest = text.partition(" on average against a usual ")
-        usual, _, change = rest.partition(" (")
-        found.append(Part(metric, measured, usual, change.rstrip(")")))
-    return found
+    """The finding's metrics, one part each, written as the model reads them."""
+    return [Part(d.metric, d.shown, d.shown_usual, d.shown_change) for d in finding.described]
 
 
 def _restated(part: Part) -> list[str]:

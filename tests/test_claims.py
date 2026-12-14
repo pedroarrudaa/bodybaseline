@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from datetime import date
 
@@ -6,7 +7,7 @@ import pytest
 from bodybaseline import advice, claims, consent, safety
 from bodybaseline import rules as rules_module
 from bodybaseline.daily import Metric
-from bodybaseline.findings import Finding, analyse_person
+from bodybaseline.findings import Described, Finding, analyse_person, summarize
 from bodybaseline.llm import Completion
 from bodybaseline.synth import generate_person
 
@@ -20,34 +21,60 @@ RHR, HRV, SLEEP, STEPS = (
 )
 
 
-def finding(fid, metrics, summary):
-    day = date(2026, 2, 23)
-    return Finding(fid, "p001", "pattern", metrics, "", day, day, day, 2, 2.0, (), summary)
+def finding(fid, description, described, days, start, end=None):
+    """A finding written the way the analysis writes one: its summary comes from `described`."""
+    end = end or start
+    summary = summarize(description, days, start, end, described)
+    metrics = tuple(d.metric for d in described)
+    return Finding(
+        fid, "p001", "pattern", metrics, "", start, end, end, days, 2.0, (), summary, described
+    )
 
 
 STRAIN = finding(
     "recovery_strain@2026-02-23",
-    (RHR, HRV),
-    "Resting heart rate above and heart-rate variability below the usual range together on 2 "
-    "days between 2026-02-23 and 2026-02-24: resting heart rate 72 bpm on average against a "
-    "usual 66 bpm (6 bpm higher); heart-rate variability 51 ms on average against a usual 79 ms "
-    "(35 % lower).",
+    "resting heart rate above and heart-rate variability below the usual range together",
+    (Described(RHR, 72, 66, "linear"), Described(HRV, 51, 79, "log")),
+    2,
+    date(2026, 2, 23),
+    date(2026, 2, 24),
 )
 STEPS_LOW = finding(
     "steps_low@2026-02-21",
-    (STEPS,),
-    "Steps below the usual range on 3 days between 2026-02-21 and 2026-02-23: 2,441 steps on "
-    "average against a usual 5,690 steps (57 % lower).",
+    "steps below the usual range",
+    (Described(STEPS, 2441, 5690, "log"),),
+    3,
+    date(2026, 2, 21),
+    date(2026, 2, 23),
 )
 SLEEP_LOW = finding(
     "sleep_duration_low@2026-03-13",
-    (SLEEP,),
-    "Sleep duration below the usual range, averaged over 7 days, on 16 days between 2026-03-13 "
-    "and 2026-03-28: 6 h 04 min on average against a usual 6 h 57 min (53 min less).",
+    "sleep duration below the usual range, averaged over 7 days,",
+    (Described(SLEEP, 364, 417, "linear"),),
+    16,
+    date(2026, 3, 13),
+    date(2026, 3, 28),
 )
 
 
-def test_facts_are_read_from_the_summaries():
+def test_the_summaries_read_as_the_analysis_writes_them():
+    assert STRAIN.summary == (
+        "Resting heart rate above and heart-rate variability below the usual range together on 2 "
+        "days between 2026-02-23 and 2026-02-24: resting heart rate 72 bpm on average against a "
+        "usual 66 bpm (6 bpm higher); heart-rate variability 51 ms on average against a usual "
+        "79 ms (35 % lower)."
+    )
+    assert SLEEP_LOW.summary.endswith(
+        ": 6 h 04 min on average against a usual 6 h 57 min (53 min less)."
+    )
+
+
+def test_facts_do_not_depend_on_the_summary_wording():
+    reworded = dataclasses.replace(STRAIN, summary="Something changed.")
+    assert claims.facts([reworded]) == claims.facts([STRAIN])
+
+
+def test_facts_are_read_from_the_described_metrics():
     known = claims.facts([STRAIN, STEPS_LOW, SLEEP_LOW])
     assert known[RHR].directions == {claims.UP} and known[RHR].usual == {"66"}
     assert known[RHR].numbers == {"72", "66", "6"}
@@ -151,8 +178,29 @@ def test_what_a_sentence_says_about_the_change_going_on_is_checked():
     assert claims.problems(has_ended, [STRAIN], ended) == []
     assert claims.problems("It has not ended yet.", [STRAIN], ongoing) == []
     assert claims.problems(goes_on, [STRAIN], None) == []  # not checked without the status
-    both = [STRAIN, STEPS_LOW]
-    assert claims.problems(goes_on, both, {STEPS_LOW.id}) == []  # one of them goes on
+
+
+def test_with_findings_in_both_states_a_status_is_held_to_the_finding_it_names():
+    both, steps_on = [STRAIN, STEPS_LOW], {STEPS_LOW.id}
+    # Named by a metric only one of them has.
+    assert claims.problems("Your lower step count continues.", both, steps_on) == []
+    assert claims.problems("The change in your heart rate is still going on.", both, steps_on) == [
+        f"says the change in {STRAIN.id} goes on; it has ended"
+    ]
+    # Named by a date only one of them has.
+    text = "The stretch between 2026-02-23 and 2026-02-24 has already ended."
+    assert claims.problems(text, both, {STRAIN.id}) == [
+        f"says the change in {STRAIN.id} has ended; it is ongoing"
+    ]
+    # Named by nothing: left to the judge.
+    assert claims.problems("This change is still going on.", both, steps_on) == []
+
+
+def test_a_direction_word_before_the_next_metric_belongs_to_it():
+    text = "A higher resting heart rate and lower heart-rate variability appeared together."
+    assert claims.problems(text, [STRAIN], set()) == []
+    wrong = "Your resting heart rate rose above your usual range, then dropped to 72 bpm."
+    assert claims.problems(wrong, [STRAIN], set()) == ["says resting heart rate went down; it rose"]
 
 
 def test_the_check_removes_a_contradicted_sentence():

@@ -134,36 +134,25 @@ class Facts:
     usual: set[str] = field(default_factory=set)
 
 
-def _part_metric(part: str, finding: Finding) -> tuple[Metric, str] | None:
-    if len(finding.metrics) == 1:
-        return finding.metrics[0], part
-    for metric in finding.metrics:
-        if part.startswith(metric.label + " "):
-            return metric, part[len(metric.label) + 1 :]
-    return None
-
-
 def facts(findings: Sequence[Finding]) -> dict[Metric, Facts]:
-    """Each metric's direction, numbers and usual level, read from the findings' summaries: the
-    same text the model was given, so a sentence is held to what it could see."""
+    """Each metric's direction, numbers and usual level, from the findings' described metrics.
+    The numbers are rounded as the summary shows them, so a sentence is held to what the model
+    could see, but nothing is parsed out of the summary's wording."""
     found: dict[Metric, Facts] = {}
     for finding in findings:
-        _, _, body = finding.summary.partition(": ")
-        for part in body.rstrip(".").split("; "):
-            named = _part_metric(part, finding)
-            if named is None:
-                continue
-            metric, text = named
-            entry = found.setdefault(metric, Facts(metric))
-            entry.numbers |= {normal(n) for n in NUMBER.findall(text)} | _durations(text)
-            _, _, rest = text.partition(" on average against a usual ")
-            usual, _, change = rest.partition(" (")
-            entry.usual |= {normal(n) for n in NUMBER.findall(usual)} | _durations(usual)
-            if re.search(r"\b(?:higher|more)\)?$", change):
-                entry.directions.add(UP)
-            elif re.search(r"\b(?:lower|less)\)?$", change):
-                entry.directions.add(DOWN)
+        for described in finding.described:
+            entry = found.setdefault(described.metric, Facts(described.metric))
+            shown = (described.shown, described.shown_usual, described.shown_change)
+            entry.numbers |= {n for text in shown for n in _shown_numbers(text)}
+            entry.usual |= _shown_numbers(described.shown_usual)
+            entry.directions.add(UP if described.up else DOWN)
     return found
+
+
+def _shown_numbers(text: str) -> set[str]:
+    """The numbers of one displayed value, each normalised; a duration also counts as a whole, so
+    "7 h 25 min" gives "445 min" as well as "7" and "25"."""
+    return {normal(n) for n in NUMBER.findall(text)} | _durations(text)
 
 
 def _durations(text: str) -> set[str]:
@@ -247,6 +236,9 @@ def _directions(clause: str, current: Metric | None, known: dict[Metric, Facts])
     for index, (start, metric) in enumerate(spans):
         end = spans[index + 1][0] if index + 1 < len(spans) else len(text)
         segment = text[start:end]
+        if index + 1 < len(spans):
+            # "a higher heart rate and lower variability": "lower" belongs to the next metric.
+            segment = LEADING.sub(" ", segment)
         before = text[max(0, start - 40) : start]
         told = _told(segment, before)
         if metric is None or not told:
@@ -261,7 +253,7 @@ def _directions(clause: str, current: Metric | None, known: dict[Metric, Facts])
             problems.append(f"says {metric.label} changed, which no cited finding covers")
             continue
         wrong = told - known[metric].directions
-        if wrong and not (told & known[metric].directions):
+        if wrong:
             actual = "rose" if UP in known[metric].directions else "fell"
             problems.append(f"says {metric.label} went {wrong.pop()}; it {actual}")
     return problems
@@ -283,13 +275,41 @@ def _told(segment: str, before: str) -> set[str]:
     return told
 
 
-def _status(text: str, ids: Collection[str], ongoing: Collection[str]) -> list[str]:
+def _anchor(before: str, cited: Sequence[Finding]) -> Finding | None:
+    """The cited finding a status phrase is about: the one named last before it, by one of its
+    dates or by a metric no other cited finding has. None when nothing names just one."""
+    marks: list[tuple[int, Finding]] = []
+    for finding in cited:
+        for day in {finding.start.isoformat(), finding.end.isoformat()}:
+            at = before.rfind(day)
+            if at >= 0 and sum(day in (f.start.isoformat(), f.end.isoformat()) for f in cited) == 1:
+                marks.append((at, finding))
+    for start, _, metric in _mentions(before):
+        owners = [f for f in cited if metric in f.metrics]
+        if len(owners) == 1:
+            marks.append((start, owners[0]))
+    return max(marks, key=lambda mark: mark[0])[1] if marks else None
+
+
+def _status(text: str, cited: Sequence[Finding], ongoing: Collection[str]) -> list[str]:
     says_ongoing, says_ended = bool(ONGOING.search(text)), bool(ENDED.search(text))
-    cited_ongoing = any(i in ongoing for i in ids)
-    cited_ended = any(i not in ongoing for i in ids)
-    if says_ongoing and not says_ended and not cited_ongoing:
+    states = {f.id in ongoing for f in cited}
+    if len(states) == 2:
+        # One finding goes on and another has ended: each phrase is held to the finding it is
+        # about, when the sentence says which; otherwise it is left to the judge.
+        problems = []
+        phrases = [(m.start(), True) for m in ONGOING.finditer(text)]
+        phrases += [(m.start(), False) for m in ENDED.finditer(text)]
+        for at, goes_on in sorted(phrases):
+            about = _anchor(text[:at], cited)
+            if about is not None and (about.id in ongoing) != goes_on:
+                state = "goes on" if goes_on else "has ended"
+                actual = "is ongoing" if about.id in ongoing else "has ended"
+                problems.append(f"says the change in {about.id} {state}; it {actual}")
+        return problems
+    if says_ongoing and not says_ended and states == {False}:
         return ["says the change goes on; every cited finding has ended"]
-    if says_ended and not says_ongoing and not cited_ended:
+    if says_ended and not says_ongoing and states == {True}:
         return ["says the change has ended; every cited finding is ongoing"]
     return []
 
@@ -318,5 +338,5 @@ def problems(
         if mentions:
             current = mentions[-1][2]
     if ongoing is not None:
-        found += _status(stated, [f.id for f in cited], ongoing)
+        found += _status(stated, cited, ongoing)
     return list(dict.fromkeys(found))

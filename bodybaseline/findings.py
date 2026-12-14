@@ -43,6 +43,39 @@ class Evidence:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class Described:
+    """One metric of a finding, as data: its mean value and usual level over the evidence. The
+    summary is written from it and the claims check reads it, so the check never parses the
+    summary's wording."""
+
+    metric: Metric
+    value: float
+    usual: float
+    scale: str
+
+    @property
+    def up(self) -> bool:
+        return self.value > self.usual
+
+    @property
+    def shown(self) -> str:
+        """The value as the person reads it, rounded the same way."""
+        return display.value(self.metric, self.value)
+
+    @property
+    def shown_usual(self) -> str:
+        return display.value(self.metric, self.usual)
+
+    @property
+    def shown_change(self) -> str:
+        return display.change(self.metric, self.value, self.usual, self.scale)
+
+    def text(self, named: bool) -> str:
+        text = f"{self.shown} on average against a usual {self.shown_usual} ({self.shown_change})"
+        return f"{self.metric.label} {text}" if named else text
+
+
 @dataclass(frozen=True)
 class Finding:
     """A lasting deviation. `confirmed_on` is the day the rule was met: the first day a product
@@ -60,6 +93,8 @@ class Finding:
     strength: float
     evidence: tuple[Evidence, ...]
     summary: str
+    # Each metric as data; not in `as_dict`, where the summary and the evidence carry the same.
+    described: tuple[Described, ...] = ()
 
     @property
     def label(self) -> str:
@@ -125,14 +160,22 @@ def _days(count: int) -> str:
     return f"{count} day" if count == 1 else f"{count} days"
 
 
-def _describe_metric(metric: Metric, points: list[Evidence], scale: str, named: bool) -> str:
+def _describe(metric: Metric, points: list[Evidence], scale: str) -> Described:
     value = statistics.mean(p.value for p in points)
     usual = statistics.mean(p.usual for p in points)
-    text = (
-        f"{display.value(metric, value)} on average against a usual "
-        f"{display.value(metric, usual)} ({display.change(metric, value, usual, scale)})"
+    return Described(metric, value, usual, scale)
+
+
+def summarize(
+    description: str, days: int, start: date, end: date, described: Sequence[Described]
+) -> str:
+    """The sentence a person reads, written from the described metrics."""
+    named = len(described) > 1
+    parts = "; ".join(d.text(named) for d in described)
+    return (
+        f"{description[0].upper()}{description[1:]} on {_days(days)} between {start} and "
+        f"{end}: {parts}."
     )
-    return f"{metric.label} {text}" if named else text
 
 
 def _finding(
@@ -163,17 +206,12 @@ def _finding(
     )
     start, end = evidence[0].day, run[-1]
     label = f"{metrics[0].value}_{direction}" if kind == "deviation" else kind
-    parts = [
-        _describe_metric(
-            m, [e for e in evidence if e.metric is m], index[m][run[0]].scale, len(metrics) > 1
-        )
+    described = tuple(
+        _describe(m, [e for e in evidence if e.metric is m], index[m][run[0]].scale)
         for m in metrics
-    ]
-    counted = len({e.day for e in evidence})
-    summary = (
-        f"{description[0].upper()}{description[1:]} on {_days(counted)} between {start} and "
-        f"{end}: {'; '.join(parts)}."
     )
+    counted = len({e.day for e in evidence})
+    summary = summarize(description, counted, start, end, described)
     return Finding(
         id=f"{label}@{start.isoformat()}",
         person_id=person_id,
@@ -187,6 +225,7 @@ def _finding(
         strength=round(statistics.mean(abs(e.z) for e in evidence), 2),
         evidence=evidence,
         summary=summary,
+        described=described,
     )
 
 
