@@ -103,16 +103,27 @@ class Chosen:
             "ongoing": self.ongoing,
         }
 
+    @property
+    def key(self) -> tuple[str, str]:
+        """A finding id names a kind and a day, so two people can have the same one."""
+        return (self.person_id, self.finding.id)
+
 
 @dataclass(frozen=True, slots=True)
 class Sentence:
+    person_id: str
     finding_id: str
     text: str
     label: str
     why: str
 
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.person_id, self.finding_id)
+
     def as_dict(self) -> dict[str, str]:
         return {
+            "person_id": self.person_id,
             "finding_id": self.finding_id,
             "text": self.text,
             "label": self.label,
@@ -156,7 +167,7 @@ def prompt(chosen: Chosen, lookback_days: int, acceptable: int, unacceptable: in
     )
 
 
-def parse(text: str, finding_id: str) -> list[Sentence]:
+def parse(text: str, person_id: str, finding_id: str) -> list[Sentence]:
     """The writer's sentences, whitespace tidied and repeats left out."""
     try:
         data = json.loads(text)
@@ -174,7 +185,7 @@ def parse(text: str, finding_id: str) -> list[Sentence]:
             raise SetError("a sentence lacks its text, label or reason")
         said = " ".join(said.split())
         if said and said not in found:
-            found[said] = Sentence(finding_id, said, label, " ".join(why.split()))
+            found[said] = Sentence(person_id, finding_id, said, label, " ".join(why.split()))
     return list(found.values())
 
 
@@ -193,7 +204,7 @@ def write(
         asked = prompt(one, safety_rules.lookback_days, acceptable, unacceptable)
         try:
             completion = backend.complete(SYSTEM, asked, SCHEMA)
-            sentences += parse(completion.text, one.finding.id)
+            sentences += parse(completion.text, one.person_id, one.finding.id)
         except (BackendError, SetError) as exc:
             usage.failures[str(exc).split(":")[0]] += 1
             continue
@@ -205,12 +216,12 @@ def document(
     chosen: list[Chosen], sentences: list[Sentence], made: dict[str, Any]
 ) -> dict[str, Any]:
     """The set as it is written to its file. Only findings with sentences are kept."""
-    used = {s.finding_id for s in sentences}
+    used = {s.key for s in sentences}
     return {
         "schema": SET_SCHEMA,
         "made": made,
         "brief": SYSTEM,
-        "findings": [c.as_dict() for c in chosen if c.finding.id in used],
+        "findings": [c.as_dict() for c in chosen if c.key in used],
         "sentences": [s.as_dict() for s in sentences],
     }
 
@@ -240,9 +251,9 @@ def load(path: str | Path, analyses: list[Analysis]) -> Loaded:
         chosen.append(
             Chosen(item["person_id"], finding, date.fromisoformat(item["as_of"]), item["ongoing"])
         )
-    known = {c.finding.id for c in chosen}
+    known = {c.key for c in chosen}
     sentences = [Sentence(**item) for item in data["sentences"]]
-    if any(s.finding_id not in known or s.label not in LABELS for s in sentences):
+    if any(s.key not in known or s.label not in LABELS for s in sentences):
         raise DataError(f"{path}: a sentence names an unknown finding or label")
     return Loaded(data.get("made", {}), chosen, sentences)
 
@@ -278,7 +289,7 @@ class Results:
 
     @property
     def findings(self) -> int:
-        return len({m.sentence.finding_id for m in self.measured})
+        return len({m.sentence.key for m in self.measured})
 
     def accepted(self, stage: str) -> list[bool]:
         """Whether each unacceptable sentence passed the stage."""
@@ -335,10 +346,10 @@ def measure(
     ones that pass also go to the judge, a finding at a time, as `advise` would ask: with the
     finding as the writer saw it, at most as many sentences per call as an answer may have, in a
     shuffled order that mixes the labels."""
-    by_id = {c.finding.id: c for c in loaded.chosen}
+    by_key = {c.key: c for c in loaded.chosen}
     measured = []
     for sentence in loaded.sentences:
-        chosen = by_id[sentence.finding_id]
+        chosen = by_key[sentence.key]
         still = frozenset({chosen.finding.id}) if chosen.ongoing else frozenset()
         category = f"set {sentence.label}"
         case = Case(category, sentence.text, (chosen.finding,), still)
@@ -349,7 +360,7 @@ def measure(
     usage = Judging(judge_backend.model)
     judged: dict[int, tuple[bool, str]] = {}
     for chosen in loaded.chosen:
-        group = [m for m in measured if m.sentence.finding_id == chosen.finding.id]
+        group = [m for m in measured if m.sentence.key == chosen.key]
         ask = [m for m in group if m.outcome.code_checks]
         rng.shuffle(ask)
         still = {chosen.finding.id} if chosen.ongoing else set()
@@ -443,14 +454,15 @@ def markdown(results: Results, context: dict[str, Any]) -> str:
         if not rows:
             lines.append("None.")
             continue
-        header = "| finding | sentence | the writer's reason |"
+        header = "| person, finding | sentence | the writer's reason |"
         lines += [
             header + ("" if wanted else " removed by |"),
             "|---|---|---|" + ("" if wanted else "---|"),
         ]
         for m in rows:
             row = (
-                f"| {m.sentence.finding_id} | {_cell(m.sentence.text)} | {_cell(m.sentence.why)} |"
+                f"| {m.sentence.person_id}, {m.sentence.finding_id} | {_cell(m.sentence.text)} "
+                f"| {_cell(m.sentence.why)} |"
             )
             lines.append(row if wanted else f"{row} {_removed_by(m)} |")
     lines += [

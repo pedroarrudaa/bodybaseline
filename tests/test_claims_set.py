@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import re
 
@@ -144,7 +145,22 @@ def test_a_failed_or_unusable_answer_leaves_its_finding_out(analyses):
 )
 def test_an_answer_without_usable_sentences_is_refused(answer):
     with pytest.raises(claims_set.SetError):
-        claims_set.parse(json.dumps(answer), "f")
+        claims_set.parse(json.dumps(answer), "p001", "f")
+
+
+def test_two_people_with_the_same_finding_id_are_kept_apart(analyses):
+    """A finding id names a kind and a day, so two people can share one."""
+    one = claims_set.choose(analyses, 1, seed=11)[0]
+    other = dataclasses.replace(one, person_id="p999", ongoing=not one.ongoing)
+    sentences, _ = claims_set.write([one, other], Writer(), SAFETY)
+    loaded = claims_set.Loaded({}, [one, other], sentences)
+    judge = Strict()
+    results = claims_set.measure(loaded, SAFETY, judge)
+    assert results.findings == 2 and judge.calls == 2
+    keys = {m.sentence.key for m in results.measured}
+    assert keys == {("p999", one.finding.id), (one.person_id, one.finding.id)}
+    document = claims_set.document([one, other], sentences, {})
+    assert len(document["findings"]) == 2
 
 
 def test_a_set_from_other_data_is_refused(written):
