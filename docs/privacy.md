@@ -51,7 +51,7 @@ Three things use the network, and only when asked.
 
 When the answer has sentences that pass the code checks, a second call goes to the same model: the judge, which confirms each sentence or does not. It sends a fixed system prompt, the same findings, and those sentences with the ids they cite.
 
-Neither call sends the person id, the date of the advice, the daily values, the device, the source or the time zone. With `--backend api` the request goes to the Anthropic API, under the data terms of the account that holds the key. With `--backend claude-cli` it goes through Claude Code, with no tools, no MCP servers and no session saved on disk.
+Neither call sends the person id, the date of the advice, the daily values, the device, the source or the time zone. With `--backend api` the request goes to the Anthropic API, under the data terms of the account that holds the key. With `--backend claude-cli` it goes through Claude Code, with no tools, no MCP servers and no session saved on disk. Each call runs in a new, empty folder: from a project folder, Claude Code would add the project's CLAUDE.md and memory to what the model reads. Answers recorded before 2026-12-15 were made from the project folder, with that extra context.
 
 **`fetch`** sends GET requests to the Open Wearables server given in `--url`: the user id and the date range in the URL, and the API key in a header. The answer is written only to the `--out` file.
 

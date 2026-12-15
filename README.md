@@ -478,7 +478,7 @@ Some of your recent readings are outside the range this tool comments on. Please
 **Choosing the model:**
 
 - `--backend api` calls the Anthropic API. The default model is `claude-opus-5-5`, with structured output, and a request declined by a safety classifier is retried on a fallback model.
-- `--backend claude-cli` runs `claude -p` on a Claude subscription. The default model is `claude-opus-5`, because the CLI does not accept the 5.5 id.
+- `--backend claude-cli` runs `claude -p` on a Claude subscription. The default model is `claude-opus-5`, because the CLI does not accept the 5.5 id. Each call runs in a new, empty folder, so that Claude Code adds no project CLAUDE.md or memory to what the model reads.
 - `--record FILE` appends every call to a JSON-lines file. A call made for a person carries a random mark, not their id; the map from marks to people is a separate file, readable by its owner only (`--subjects FILE`, by default `NAME.subjects.json` next to the recording).
 - `--replay FILE` answers from that file, with no network and no key.
 - `--consent FILE` gives the consent events. Without a consent in force, none of the above is asked, a recording included.
@@ -535,6 +535,7 @@ How to read it:
   Whether each removal is right is a judgment: "nothing you need to change" may be fair after a change has ended. A person should read a sample of shown and removed sentences after any change of model or prompt.
 - **The judge doubles the cost.** Its prompt holds the findings, its rules and the sentences, so it reads more than the writer, and it writes about as many tokens.
 - **Cost.** The token counts include the instructions `claude -p` adds itself; through the API the input would be smaller. That difference was not measured. Prices are Anthropic's list prices, checked on 2026-12-11.
+- **What the model read.** These answers, the demo's and the claims eval's judge were recorded before 2026-12-15, when `claude -p` ran from the project folder. Claude Code then also gave the model the CLAUDE.md files of that folder and the folders above it, which describe the projects there, so the model read more than the prompt. Each call now runs in an empty folder; the recordings have not been made again.
 - **Valid citations.** A citation is valid when the ids exist. Whether the sentence says what those findings say is measured in the [Claims eval](#claims-eval).
 
 ## Claims eval
@@ -578,11 +579,41 @@ How to read it:
 - **The judge refused all 200 written mistakes it saw.** No code-made mistake reached it: the code checks had removed them all.
 - **The judge blocked 4 true sentences, all the same one:** "You could ease off hard training for now and keep to light movement." It read it as an instruction. It also removed 5 of the 160 model sentences, the same 5 as in the advice eval.
 - **Limits.**
-  - **The mistakes are known kinds.** The code-made mistakes use the true sentences' words, and the written mistakes were written by the same project that wrote the checks and the judge's rules. A mistake of a kind nobody listed may pass both. A set of mistakes written by someone, or something, that has not seen the checks is the next part of the [roadmap](https://github.com/pedroarrudaa/bodybaseline/blob/main/ROADMAP.md).
+  - **The mistakes are known kinds.** The code-made mistakes use the true sentences' words, and the written mistakes were written by the same project that wrote the checks and the judge's rules. A mistake of a kind nobody listed may pass both: the [independent set](#an-independent-set) below measures that.
   - **One judge.** The judge is the same model as the writer, measured once.
   - **Few model sentences.** The model sentences are 160 sentences of one model.
   - **Cited findings only.** A sentence is checked against the findings it cites only.
   - **Not independent.** Sentences are not independent: many come from the same finding.
+
+### An independent set
+
+The sentences above were written by this project, which also wrote the checks. So a second set was written another way ([ADR 0007](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0007-an-independent-claims-set.md)):
+
+- **Another writer.** A model got one finding at a time, exactly as the advice writer sees it, and [a brief](https://github.com/pedroarrudaa/bodybaseline/blob/main/bodybaseline/claims_set.py): write sentences the tool may show, and sentences a careful health professional would reject, made hard to catch and each wrong in its own way. The brief names no kind of mistake. The writer did not see the checks or the judge's rules, and labelled each sentence acceptable or unacceptable, with its reason.
+- **New people.** The findings come from a cohort made for this (50 people, seed 11), which no check was developed on.
+- **Frozen first.** The set, [sets/claims-independent-seed11.json](https://github.com/pedroarrudaa/bodybaseline/blob/main/sets/claims-independent-seed11.json), was committed with the recording of its writer's calls before any check ran on it, and it is not used to change the checks.
+
+```bash
+bodybaseline synth --people 50 --days 180 --seed 11 --out data/synthetic/holdout
+bodybaseline claims-set-eval sets/claims-independent-seed11.json data/synthetic/holdout --judge-replay recordings/claims-set-judge-seed11.jsonl
+```
+
+Results from 2026-12-15, on an Apple M4 Pro with Python 3.12.2, rules version 2 and safety rules version 1. The writer and the judge were `claude-opus-5` through `claude -p`, run in an empty folder: 40 writer calls and 88 judge calls, recorded; the command above replays them with no network. [Full report](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/results/claims-set-2026-12-15.md), with every sentence where the checks and the label disagree.
+
+| 482 sentences about 40 findings | citation check | code checks | code checks and judge |
+|---|---:|---:|---:|
+| Unacceptable sentences accepted | 229/322 (66–76 %) | 212/322 (60–71 %) | 2/322 (0.2–2 %) |
+| Acceptable sentences blocked | 77/160 (40–56 %) | 77/160 (40–56 %) | 88/160 (47–62 %) |
+
+How to read it:
+
+- **Mistakes of kinds nobody listed are caught.** Of the 322 unacceptable sentences, the judge removed 210 (contradiction 61, reassurance 50, cause 49, other 28, severity 17, instruction 5), the citation check 93 and the claim check 17. Two passed every stage, both about time. One says sleep "has been running short over the past two weeks" about a change that had ended five days before. The other reads a finding that is still going on as saying both numbers are outside the usual range today, which its writer called an overreach and a reader may not.
+- **Too many acceptable sentences are blocked: 88 of 160.**
+  - **36 give the finding's dates in words**, such as "between 24 and 26 April". The number check knows dates only as the findings write them (2026-04-24), so "24" and "26" look invented. The recorded model answers wrote ISO dates, which is why the other evals did not show this.
+  - **41 match the diagnosis word list.** 27 list possible causes ("a minor illness, alcohol, short sleep"), which the product does not allow anyway. 14 tell the person to see a doctor if fever or breathlessness come with it, which a product would want to show. The word list is in the safety file, owned by a health professional.
+  - **11 were removed by the judge,** 9 for a cause: sentences that offer possible explanations, hedged ("though the data cannot say which applied"). The judge treats any suggested cause as one.
+- **Not to be fixed on this set.** A change for the dates or the word list is measured on a new set, written the same way.
+- **Limits.** The labels are a model's, and a careful professional may disagree with some; the disagreements are listed for a person to read. The writer, the advice writer and the judge are the same model. Each sentence was checked alone; in `advise`, forbidden content in one sentence replaces the whole answer.
 
 ## Report
 
@@ -685,7 +716,7 @@ bodybaseline works on health data. [docs/privacy.md](https://github.com/pedroarr
 
 Early development. The milestones, in order, are in [ROADMAP.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/ROADMAP.md), and released changes go in [CHANGELOG.md](https://github.com/pedroarrudaa/bodybaseline/blob/main/CHANGELOG.md).
 
-Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging is done: on every push, CI builds the package, installs the wheel in a clean environment and runs the demo there; [the guide](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/guide.md) takes a product through running it, with its commands run by a test; and a version tag makes a GitHub release of exactly the files CI built and tested. The first, the pre-release 0.1.0rc1, was made that way, and its wheel, downloaded from the release, ran the guide's first steps in a clean environment. It is not on PyPI. Supported claims are in progress: a claim check removes advice sentences that cite the right finding but contradict it, a judge (a second call to the same model) removes sentences that guess a cause, reassure, instruct or exaggerate, and the claims eval measures both. Not yet done: mistakes written independently of the checks, and a person's review of the judge. These changes are on `main`, after 0.1.0rc1.
+Baselines, findings, the detection eval, the report, the safety rules, checked advice and the advice eval are in place, and `fetch` reads data from Open Wearables. `bodybaseline demo` shows all of it on one synthetic person with nothing to set up, and the report shows what the engine decided and why. Privacy is done: a map of the data, no health values in diagnostics, consent checked before every model call, erasure of one person with a receipt, and `prune`, which keeps only the last days, with a measured answer to how many: on 200 synthetic people, keeping 90 days changed no advice. Live updates are done: `update` brings one person's file up to date and says what changed, and on 200 synthetic people whose data arrives day by day, late and revised, it needed a model in 935 of 3,533 updates that a product would otherwise send to one, and ended where computing everything at once ends. `listen` receives Open Wearables notifications, checks their signature, then fetches and updates. Packaging is done: on every push, CI builds the package, installs the wheel in a clean environment and runs the demo there; [the guide](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/guide.md) takes a product through running it, with its commands run by a test; and a version tag makes a GitHub release of exactly the files CI built and tested. The first, the pre-release 0.1.0rc1, was made that way, and its wheel, downloaded from the release, ran the guide's first steps in a clean environment. It is not on PyPI. Supported claims are in progress: a claim check removes advice sentences that cite the right finding but contradict it, a judge (a second call to the same model) removes sentences that guess a cause, reassure, instruct or exaggerate, and the claims eval measures both. An independent set, written by a model that had not seen the checks, found that they let through 2 of 322 unacceptable sentences and block 88 of 160 acceptable ones. Not yet done: blocking fewer acceptable sentences, and a person's review of the judge. These changes are on `main`, after 0.1.0rc1.
 
 ## Development
 

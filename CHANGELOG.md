@@ -98,6 +98,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - `claims-eval` asks the judge with `--judge-backend`, `--judge-model`, `--judge-record` and `--judge-replay`, about the sentences of the first `--judge-findings` sampled findings (default 50) that passed the code checks, and about the model's own sentences. The report gains a third column, the judge's failures, tokens and cost. On the test cohort: 0 of 200 written mistakes accepted (96 % passed the code checks alone), 4 of 352 true sentences blocked, 5 of 160 model sentences blocked; 163 calls to `claude-opus-5`, $0.032 each. Report in `docs/results/claims-2026-12-14.md`.
 - `advice-eval` reports the judge: answers judged, its tokens, and the cost of the writer, the judge, an advice and a person-month. On the 40 recorded answers the judge removed 5 of 160 sentences (2 causes, 2 reassurances, 1 with a stray character in a word); an advice costs $0.081, the judge $0.042 of it. Report in `docs/results/advice-2026-12-14.md`.
 - `--replay` together with `--backend` and `--record` completes a recording: it answers what is recorded and asks the backend only for what is missing, appending it.
+- An independent claims set ([ADR 0007](https://github.com/pedroarrudaa/bodybaseline/blob/main/docs/adr/0007-an-independent-claims-set.md)).
+  - `bodybaseline claims-set` has a model write, one finding at a time and as the advice writer sees it, sentences the tool may show and sentences it must not, each labelled with a reason, from a brief that names no kind of mistake.
+  - `bodybaseline claims-set-eval` runs a set through the citation check, the code checks and the judge, and lists every sentence where they and the label disagree.
+  - The set `sets/claims-independent-seed11.json`, 482 sentences about 40 findings of a new cohort (50 people, seed 11), was committed before it was measured. The code checks and the judge accepted 2 of 322 unacceptable sentences and blocked 88 of 160 acceptable ones: 36 for dates written in words, 41 for the diagnosis word list, 11 by the judge. Report in `docs/results/claims-set-2026-12-15.md`.
 
 ### Changed
 
@@ -117,6 +121,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 - The README links to files and the image by their full GitHub address, so they also work where the README is shown outside the repository, such as a package index. A test checks that every such link points to a file in the repository.
 - The source distribution now carries the tests, the docs, the changelog, the roadmap and the contributing guide, so that it can be checked on its own.
 - A time zone can be a fixed offset such as `UTC+02:00`, for sources that give only the offset.
+- `claude -p` runs each call in a new, empty folder. From the project folder it added the CLAUDE.md files of that folder and those above it to what the model read. The recordings made before 2026-12-15 were made that way and still replay.
 - The claim check is stricter.
   - A sentence that tells a metric's change in both directions is removed. Before, one correct direction excused a wrong one in the same sentence.
   - A word of direction just before the next metric belongs to that metric: in "a higher heart rate and lower variability", "lower" is variability's.
