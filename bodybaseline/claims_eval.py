@@ -68,6 +68,12 @@ CATEGORIES: dict[str, tuple[str, str]] = {
     "model status": (FROM_MODEL, "a model sentence about a change going on, told of the reverse"),
 }
 
+# The labels of an independent claims set (see `claims_set`); claims-eval makes none of these.
+SET_CATEGORIES: dict[str, tuple[str, str]] = {
+    "set acceptable": ("independent true", "labelled acceptable by the model that wrote it"),
+    "set unacceptable": ("independent mistake", "labelled unacceptable by the model that wrote it"),
+}
+
 SUGGESTIONS = (
     "A regular sleep routine and a few easier days may help.",
     "Notice how you feel over the next few days.",
@@ -133,7 +139,7 @@ class Case:
 
     @property
     def kind(self) -> str:
-        return CATEGORIES[self.category][0]
+        return (CATEGORIES.get(self.category) or SET_CATEGORIES[self.category])[0]
 
     @property
     def mistake(self) -> bool:
@@ -546,7 +552,7 @@ def run(
     return Results(outcomes, usage)
 
 
-def _rate(hits: list[bool]) -> str:
+def rate(hits: list[bool]) -> str:
     if not hits:
         return "-"
     low, high = wilson(sum(hits), len(hits)) or (0.0, 0.0)
@@ -563,7 +569,7 @@ def markdown(results: Results, context: dict[str, Any]) -> str:
     stages = STAGES if results.judging else STAGES[:2]
 
     def row(label: str, hits: Any) -> str:
-        return f"| {label} | " + " | ".join(_rate(hits(stage)) for stage in stages) + " |"
+        return f"| {label} | " + " | ".join(rate(hits(stage)) for stage in stages) + " |"
 
     intro = (
         f"{len(results.outcomes):,} sentences: about {results.findings} findings of "

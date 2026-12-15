@@ -16,6 +16,7 @@ from bodybaseline import (
     advice,
     advice_eval,
     claims_eval,
+    claims_set,
     consent,
     daily,
     demo,
@@ -424,6 +425,84 @@ def _claims_eval(args: argparse.Namespace) -> int:
             f"{judge.model} ({source}), on the first {args.judge_findings} sampled findings"
         )
     text = claims_eval.markdown(results, context)
+    print(text)
+    _write(args, text, {"context": context, "results": results.as_dict()})
+    return 0
+
+
+def _claims_set(args: argparse.Namespace) -> int:
+    if args.findings < 1 or args.acceptable < 0 or args.unacceptable < 1:
+        raise daily.DataError(
+            "--findings and --unacceptable must be 1 or more, and --acceptable 0 or more"
+        )
+    writer = _make_backend(args.backend, args.model, args.record, args.replay)
+    if writer is None:
+        raise llm.BackendError("claims-set needs --backend or --replay: a model writes the set")
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, _, described = _cohort(Path(args.directory))
+    analyses = analyse(observations, rules)
+    chosen = claims_set.choose(analyses, args.findings, args.seed)
+    sentences, usage = claims_set.write(
+        chosen, writer, safety_rules, args.acceptable, args.unacceptable
+    )
+    source = (
+        f"replayed from {args.replay}"
+        if args.replay and not args.backend
+        else f"live, {args.backend}" + (f", recorded in {args.record}" if args.record else "")
+    )
+    made = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}",
+        "sample": f"{args.findings} findings, seed {args.seed}",
+        "writer": f"{writer.model} ({source})",
+        "machine": evaluate.machine(),
+    }
+    document = claims_set.document(chosen, sentences, made)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(document, indent=1, ensure_ascii=False) + "\n"
+    Path(args.out).write_text(text, encoding="utf-8")
+    labels = {label: sum(s.label == label for s in sentences) for label in claims_set.LABELS}
+    failed = ", ".join(f"{k} {n}" for k, n in usage.failures.items()) or "none"
+    print(
+        f"wrote {len(sentences)} sentences ({labels['acceptable']} acceptable, "
+        f"{labels['unacceptable']} unacceptable) about {len(document['findings'])} of "
+        f"{len(chosen)} findings to {args.out}"
+    )
+    print(f"writer {writer.model}: {len(usage.completions)} answers, failed: {failed}")
+    return 0
+
+
+def _claims_set_eval(args: argparse.Namespace) -> int:
+    rules = rules_module.load(args.rules)
+    safety_rules = safety.load(args.safety)
+    observations, _, described = _cohort(Path(args.directory))
+    analyses = analyse(observations, rules)
+    loaded = claims_set.load(args.set, analyses)
+    judge = _make_backend(
+        args.judge_backend, args.judge_model, args.judge_record, args.judge_replay
+    )
+    results = claims_set.measure(loaded, safety_rules, judge, args.seed)
+    context = {
+        "date": date.today().isoformat(),
+        "command": " ".join(["bodybaseline", *args.argv]),
+        "set": f"{args.set}, written {loaded.made.get('date')} by {loaded.made.get('writer')}",
+        "data": described,
+        "rules": f"{rules.path}, version {rules.version}",
+        "safety rules": f"{safety_rules.path}, version {safety_rules.version}",
+        "machine": evaluate.machine(),
+    }
+    if judge is not None:
+        source = (
+            f"replayed from {args.judge_replay}"
+            if args.judge_replay and not args.judge_backend
+            else f"live, {args.judge_backend}"
+        )
+        context["judge"] = f"{judge.model} ({source}), order seed {args.seed}"
+    text = claims_set.markdown(results, context)
     print(text)
     _write(args, text, {"context": context, "results": results.as_dict()})
     return 0
@@ -1042,6 +1121,52 @@ def build_parser() -> argparse.ArgumentParser:
     said.add_argument("--out", help="also write the report to this Markdown file")
     said.add_argument("--json", help="also write the results to this JSON file")
     said.set_defaults(run=_claims_eval)
+
+    penned = commands.add_parser(
+        "claims-set",
+        help="have a model write an independent set of acceptable and unacceptable sentences "
+        "about sampled findings, to measure the checks on",
+    )
+    penned.add_argument("directory", help="a directory written by `bodybaseline synth`")
+    penned.add_argument("--out", required=True, help="the JSON file the set is written to")
+    penned.add_argument("--findings", type=int, default=40, help="findings to write about (40)")
+    penned.add_argument("--seed", type=int, default=1, help="seed for the sample (1)")
+    penned.add_argument(
+        "--acceptable", type=int, default=4, help="acceptable sentences asked per finding (4)"
+    )
+    penned.add_argument(
+        "--unacceptable", type=int, default=8, help="unacceptable sentences asked per finding (8)"
+    )
+    writing = penned.add_argument_group("the model that writes the set")
+    writing.add_argument("--backend", choices=["api", "claude-cli"], help="as in advise")
+    writing.add_argument("--model", help="as in advise")
+    writing.add_argument("--record", help="append every call to this JSON-lines file")
+    writing.add_argument(
+        "--replay", help="answer from a recording; with --backend and --record, complete it"
+    )
+    penned.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    penned.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    penned.set_defaults(run=_claims_set)
+
+    tried = commands.add_parser(
+        "claims-set-eval",
+        help="measure the advice checks on a set written by `claims-set`",
+    )
+    tried.add_argument("set", help="a set written by `bodybaseline claims-set`")
+    tried.add_argument("directory", help="the data the set was written from")
+    tried.add_argument("--seed", type=int, default=1, help="seed for the order the judge sees (1)")
+    judged = tried.add_argument_group("judge (asked about the sentences the code checks pass)")
+    judged.add_argument("--judge-backend", choices=["api", "claude-cli"], help="as --backend")
+    judged.add_argument("--judge-model", help="as --model")
+    judged.add_argument("--judge-record", help="as --record")
+    judged.add_argument(
+        "--judge-replay", help="as --replay, also with --judge-backend and --judge-record"
+    )
+    tried.add_argument("--rules", help="a rules TOML file; default: the shipped rules")
+    tried.add_argument("--safety", help="a safety TOML file; default: the shipped placeholder")
+    tried.add_argument("--out", help="also write the report to this Markdown file")
+    tried.add_argument("--json", help="also write the results to this JSON file")
+    tried.set_defaults(run=_claims_set_eval)
 
     flow = commands.add_parser(
         "live-eval",
