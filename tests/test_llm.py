@@ -2,8 +2,10 @@ import json
 import os
 import re
 import stat
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 import anthropic
 import pytest
@@ -11,6 +13,7 @@ import pytest
 from bodybaseline.llm import (
     AnthropicBackend,
     BackendError,
+    ClaudeCliBackend,
     Completion,
     RecordingBackend,
     ReplayBackend,
@@ -164,3 +167,30 @@ def test_a_replay_with_a_live_backend_asks_only_what_is_missing(tmp_path):
     assert ReplayBackend(path).complete("system", "new prompt", SCHEMA).text == ANSWER
     with pytest.raises(BackendError, match="the recording is scripted"):
         ReplayBackend(path, "scripted", type("Other", (Scripted,), {"model": "other"})())
+
+
+def test_claude_cli_runs_in_an_empty_folder_so_no_claude_md_is_read(tmp_path, monkeypatch):
+    """From a project folder, `claude -p` adds the project's CLAUDE.md and memory to what the
+    model reads. Each call runs in a new, empty folder instead."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "claude"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "sys.stdin.read()\n"
+        "seen = {'cwd': os.getcwd(), 'files': os.listdir('.')}\n"
+        "print(json.dumps({'is_error': False, 'structured_output': seen, 'usage': {}}))\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "CLAUDE.md").write_text("Reply in Portuguese.", encoding="utf-8")
+    monkeypatch.chdir(project)
+    first = json.loads(ClaudeCliBackend().complete("system", "prompt", {}).text)
+    second = json.loads(ClaudeCliBackend().complete("system", "prompt", {}).text)
+    assert first["files"] == [] and second["files"] == []
+    assert Path(first["cwd"]).resolve() != project.resolve()
+    assert first["cwd"] != second["cwd"] and not Path(first["cwd"]).exists()

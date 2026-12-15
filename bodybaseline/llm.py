@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -87,10 +88,16 @@ class AnthropicBackend:
 class ClaudeCliBackend:
     """`claude -p` in headless mode: one clean call, no tools, no MCP servers, no session saved.
 
+    Each call runs in a new, empty temporary folder unless `workdir` is given. From a project
+    folder the CLI adds the project's CLAUDE.md and memory to what the model reads, so the model
+    would see more than the prompt.
+
     Useful in development on a Claude subscription instead of API credits.
     """
 
-    def __init__(self, model: str = CLI_MODEL, timeout_s: float = 300.0, workdir: str = "."):
+    def __init__(
+        self, model: str = CLI_MODEL, timeout_s: float = 300.0, workdir: str | None = None
+    ):
         self.model = model
         self.timeout_s = timeout_s
         self.workdir = workdir
@@ -113,14 +120,19 @@ class ClaudeCliBackend:
             "--no-session-persistence",
         ]
         started = time.perf_counter()
+        with tempfile.TemporaryDirectory(prefix="bodybaseline-claude-") as empty:
+            run = self._run(command, prompt, self.workdir or empty)
+        return self._completion(run, started)
+
+    def _run(self, command: list[str], prompt: str, workdir: str) -> subprocess.CompletedProcess:
         try:
-            run = subprocess.run(
+            return subprocess.run(
                 command,
                 input=prompt,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout_s,
-                cwd=self.workdir,
+                cwd=workdir,
                 check=False,
             )
         except FileNotFoundError:
@@ -129,6 +141,8 @@ class ClaudeCliBackend:
             raise BackendError(f"claude -p took more than {self.timeout_s:g} s") from None
         except OSError as exc:
             raise BackendError(f"claude -p failed ({type(exc).__name__})") from None
+
+    def _completion(self, run: subprocess.CompletedProcess, started: float) -> Completion:
         # What the CLI prints is left out of these messages. Run `claude -p` by hand to see it.
         if run.returncode != 0:
             raise BackendError(f"claude -p exited with code {run.returncode}")
