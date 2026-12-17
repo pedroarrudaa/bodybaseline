@@ -3,5 +3,6 @@
 include CHANGELOG.md CONTRIBUTING.md ROADMAP.md SECURITY.md
 graft docs
 graft scripts
+graft sets
 graft tests
 global-exclude *.py[cod] .DS_Store
